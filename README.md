@@ -2,7 +2,7 @@
 
 **Alternatif Skydive untuk ponsel Android: tangan untuk agen AI Anda.**
 
-DroidDive memberi agen AI eksternal Anda kendali langsung atas ponsel Android melalui MCP (Direct Control). Seperti Skydive, Anda juga bisa memberi perintah dengan suara dan berbicara dua arah secara live dengan model OpenAI yang Anda hubungkan sendiri. Tidak ada area chat dan tidak ada agen internal yang berpikir sendiri di dalam aplikasi: yang berpikir adalah agen eksternal Anda, atau model yang Anda pilih untuk sesi suara.
+DroidDive memberi agen AI eksternal Anda kendali langsung atas ponsel Android melalui MCP (Direct Control). Seperti Skydive, Anda juga bisa memberi perintah dengan suara dan berbicara dua arah secara live dengan model OpenAI atau agen eksternal yang Anda hubungkan sendiri. Tidak ada area chat dan tidak ada agen internal yang berpikir sendiri di dalam aplikasi: yang berpikir adalah agen eksternal Anda, atau model yang Anda pilih untuk sesi suara.
 
 Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Versi 0.0.1 · Package `com.droiddive.id`
 
