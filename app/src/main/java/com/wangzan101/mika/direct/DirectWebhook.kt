@@ -42,7 +42,7 @@ object DirectWebhook {
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** True while an agent holds a direct_wait call or a webhook is registered. */
+    /** True while an agent holds a direct_wait call, a push stream, or a webhook is registered. */
     private val _agentOnline = MutableStateFlow(false)
     val agentOnline: StateFlow<Boolean> = _agentOnline.asStateFlow()
     @Volatile private var waiting = 0
@@ -50,7 +50,15 @@ object DirectWebhook {
 
     fun waitingStarted() { synchronized(this) { waiting++; refresh() } }
     fun waitingEnded() { synchronized(this) { waiting = (waiting - 1).coerceAtLeast(0); refresh() } }
-    private fun refresh() { _agentOnline.value = waiting > 0 || webhookRegistered }
+    init {
+        // A persistent MCP push stream also means an agent is online and will wake instantly.
+        com.wangzan101.mika.core.mcp.McpPush.onChange = { refresh() }
+    }
+
+    private fun refresh() {
+        _agentOnline.value = waiting > 0 || webhookRegistered ||
+            com.wangzan101.mika.core.mcp.McpPush.subscriberCount > 0
+    }
 
     private fun configFile(dir: File) = File(dir, "webhook.json")
 

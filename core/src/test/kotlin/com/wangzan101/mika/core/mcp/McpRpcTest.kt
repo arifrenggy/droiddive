@@ -43,13 +43,51 @@ class McpRpcTest {
         assertEquals(200, r.status)
         val result = r.json()["result"]!!.jsonObject
         assertEquals("2025-06-18", result["protocolVersion"]!!.jsonPrimitive.content)
-        assertEquals("mika", result["serverInfo"]!!.jsonObject["name"]!!.jsonPrimitive.content)
+        assertEquals("droiddive", result["serverInfo"]!!.jsonObject["name"]!!.jsonPrimitive.content)
         assertTrue(result["capabilities"]!!.jsonObject.containsKey("tools"))
-        assertNull("no sessions", r.headers["Mcp-Session-Id"])
+        assertTrue("session id for the push stream", !r.headers["Mcp-Session-Id"].isNullOrBlank())
         assertEquals(listOf<String?>("desk"), seen)
         // 不认的版本给最新的老一代版本
         val other = post("""{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2024-01-01","capabilities":{}}}""")
         assertEquals(McpRpc.LEGACY_VERSIONS.first(), other.json()["result"]!!.jsonObject["protocolVersion"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun pushStreamNeedsSseAcceptAndDirectControl() {
+        val noAccept = rpc.handle(HttpRequest("GET", "/mcp", emptyMap(), ByteArray(0), InetAddress.getLoopbackAddress()))
+        assertEquals(406, noAccept.status)
+        val off = rpc.handle(HttpRequest("GET", "/mcp", mapOf("accept" to "text/event-stream"), ByteArray(0), InetAddress.getLoopbackAddress()))
+        assertEquals(403, off.status)
+    }
+
+    @Test fun pushStreamReceivesDirectChatNotification() {
+        val pushRpc = McpRpc(McpDeskTools(desk), "0.1.test", pushEnabled = true)
+        val r = pushRpc.handle(HttpRequest("GET", "/mcp",
+            mapOf("accept" to "text/event-stream", "mcp-session-id" to "sess-1"),
+            ByteArray(0), InetAddress.getLoopbackAddress()))
+        assertEquals(200, r.status)
+        assertEquals("text/event-stream", r.headers["Content-Type"])
+        assertEquals("sess-1", r.headers["Mcp-Session-Id"])
+        val out = java.io.ByteArrayOutputStream()
+        // Throw once the notification landed so the stream thread ends and unsubscribes.
+        val sink = object : java.io.OutputStream() {
+            override fun write(b: Int) { out.write(b) }
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                out.write(b, off, len)
+                if (out.toString(Charsets.UTF_8).contains("entry-1")) throw java.io.IOException("done")
+            }
+        }
+        val t = Thread { r.stream!!.invoke(sink) }.apply { isDaemon = true; start() }
+        // Wait until subscribed, then publish like DirectChatStore.enqueue does.
+        val deadline = System.currentTimeMillis() + 5_000
+        while (McpPush.subscriberCount == 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(1, McpPush.subscriberCount)
+        McpPush.publishDirectChat("entry-1", "chat", "conv-1", 123L)
+        while (!out.toString(Charsets.UTF_8).contains("entry-1") && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        val text = out.toString(Charsets.UTF_8)
+        assertTrue(text.contains("notifications/droiddive/direct_chat"))
+        assertTrue(text.contains("\"conversation_id\":\"conv-1\""))
+        t.join(5_000)
+        assertEquals(0, McpPush.subscriberCount)
     }
 
     @Test fun notificationsAreAcceptedWithoutBody() {

@@ -106,6 +106,7 @@ class DirectControlManager(
         put("webhook_registered", webhook != null)
         webhook?.let { put("webhook_url", it.url) }
         put("agent_online", DirectWebhook.agentOnline.value)
+        put("push_subscribers", com.wangzan101.mika.core.mcp.McpPush.subscriberCount)
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)

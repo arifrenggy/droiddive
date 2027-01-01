@@ -74,6 +74,8 @@ class DirectChatStore private constructor(private val file: File) {
             save(next)
         }
         file.parentFile?.let { DirectWebhook.notify(it, entry) }
+        // Persistent MCP connections get an instant push; payload has no message text.
+        com.wangzan101.mika.core.mcp.McpPush.publishDirectChat(entry.id, entry.kind, entry.conversationId, entry.createdAt)
         return entry
     }
 
