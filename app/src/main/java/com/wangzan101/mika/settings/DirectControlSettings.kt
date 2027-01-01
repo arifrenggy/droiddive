@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 import java.io.File
 
 /**
- * DroidDive Direct Control switches. [enabled] exposes the direct_*/phone_* MCP
+ * DroidDive Direct Control switches. [enabled] exposes the direct and phone MCP
  * tools to a connected external agent (default off). [backgroundAllowed] is the
  * separate user permission for background-display tasks (default off): the main
  * screen is the primary mode and needs only Accessibility, while background
