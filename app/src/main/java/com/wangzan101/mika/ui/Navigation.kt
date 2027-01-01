@@ -43,7 +43,7 @@ enum class PageStyle {
  */
 val Route.style: PageStyle
     get() = when (this) {
-        Route.Settings, Route.PhoneSetup, Route.About, Route.License, Route.UpdateMirrors -> PageStyle.PlainList
+        Route.Settings, Route.PhoneSetup, Route.About, Route.License, Route.UpdateMirrors, Route.Voice -> PageStyle.PlainList
         Route.Console, Route.Welcome -> PageStyle.Own
     }
 
