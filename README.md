@@ -2,22 +2,32 @@
 
 **Alternatif Skydive untuk ponsel Android: tangan untuk agen AI Anda — beri perintah, dan pekerjaan selesai di latar belakang, atau langsung di layar Anda.**
 
-DroidDive membuka ponsel Android untuk agen AI eksternal melalui
-MCP. Agen mengoperasikan aplikasi, membaca layar, menekan, menggulir, dan mengetik
-di layar virtual latar belakang sehingga Anda tetap bisa memakai ponsel seperti
-biasa — atau menggerakkan layar utama secara langsung saat Anda butuh panduan.
-Tidak ada model internal yang wajib dikonfigurasi dan tidak ada API key berbayar
-di dalam aplikasi: **agen Anda adalah otaknya, DroidDive adalah tangannya.**
+DroidDive adalah agen AI di ponsel Android dengan **dua cara kerja yang
+setara**, dan Anda bebas memilih salah satu atau memakai keduanya:
+
+1. **Agen internal dengan model pilihan Anda** — hubungkan model dari penyedia
+   yang didukung, lalu beri perintah dalam bahasa alami; model memahami
+   perintah, merencanakan langkah, dan menjalankannya di ponsel.
+2. **Direct Control oleh agen AI eksternal** — agen di luar ponsel
+   mengendalikan perangkat secara langsung melalui MCP, tanpa model internal
+   dan tanpa API key di dalam aplikasi.
+
+Pada kedua cara itu, aplikasi dioperasikan, layar dibaca, tombol ditekan,
+digulir, dan diketik di layar virtual latar belakang sehingga Anda tetap bisa
+memakai ponsel seperti biasa — atau layar utama digerakkan secara langsung
+saat Anda butuh panduan. Direct Control hanyalah salah satu fitur: model,
+browser, sandbox, mini-app, dan fitur agen lainnya tetap tersedia penuh.
 
 Android 12+ · Open source dan gratis · Tanpa root · Versi 0.0.1 · Package `com.droiddive.id`
 
-| 📱 **Layar Anda tidak terganggu** Bekerja di layar virtual terpisah sementara Anda memakai ponsel | 🧩 **Bekerja dengan aplikasi apa pun** Membaca layar dan menemukan tombol seperti manusia, tanpa integrasi per aplikasi | 🖥️ **Dua mode layar** Latar belakang untuk kerja senyap, layar utama untuk panduan langsung | 🔒 **Tanpa model berbayar** Penalaran di agen Anda sendiri; aplikasi tidak butuh API key | 💬 **Chat langsung** Perintah dan balasan di percakapan yang sama, tanpa provider |
+| 📱 **Layar Anda tidak terganggu** Bekerja di layar virtual terpisah sementara Anda memakai ponsel | 🧩 **Bekerja dengan aplikasi apa pun** Membaca layar dan menemukan tombol seperti manusia, tanpa integrasi per aplikasi | 🖥️ **Dua mode layar** Latar belakang untuk kerja senyap, layar utama untuk panduan langsung | 🧠 **Model pilihan Anda** Hubungkan model sendiri, atau tanpa model sama sekali lewat Direct Control | 💬 **Chat langsung** Perintah dan balasan di percakapan yang sama, tanpa provider |
 
 | --- | --- | --- | --- | --- |
 
 ## Apa yang Bisa Dilakukan untuk Anda
 
-Cukup beri perintah ke agen Anda. Contohnya:
+Cukup beri perintah, lewat chat agen internal dengan model Anda atau lewat agen
+eksternal Anda. Contohnya:
 
 - **Aplikasi**: "Buka aplikasi video dan cari topik …", "Rangkum obrolan grup hari
  ini" — agen membuka aplikasi di latar belakang, membaca layarnya, dan melaporkan
@@ -35,6 +45,37 @@ Cukup beri perintah ke agen Anda. Contohnya:
  dengan data dan layarnya sendiri.
 
 ## Fitur
+
+### Model dan penyedia (provider)
+
+**Apa itu:** halaman **Penyedia** untuk menghubungkan model pilihan Anda sendiri
+ke agen internal DroidDive, melalui API key atau sign-in pada penyedia yang
+didukung, lalu memilih model yang dipakai untuk chat dan menjalankan tugas.
+**Gunanya:** model menjadi otak agen internal — memahami perintah bahasa alami,
+merencanakan langkah, memutuskan aksi berikutnya, membaca layar secara visual
+(vision), dan mengerjakan fitur media bila penyedia mendukungnya. **Cara
+pakai:** buka Pengaturan › Penyedia, hubungkan penyedia, pilih model, lalu
+mulai chat; biaya pemakaian mengikuti tarif penyedia Anda. Model bersifat
+pilihan: tanpa model pun Direct Control dan Direct Chat tetap berjalan penuh
+dengan agen eksternal Anda sebagai otaknya.
+
+Fitur yang bergantung pada model terhubung:
+
+- **Chat agen internal dan tugas bahasa alami** — perintah seperti "rangkum
+  obrolan grup hari ini" dipahami dan dijalankan langkah demi langkah oleh model.
+- **Vision** — mendeskripsikan isi layar dan menemukan elemen secara visual
+  saat struktur layar tidak cukup.
+- **Gambar, video, dan audio** — membuat dan mengedit media bila penyedia
+  yang terhubung mendukungnya.
+- **Transkripsi dan text-to-speech** — mengubah suara menjadi teks dan
+  membacakan balasan, bergantung pada penyedia.
+- **Mini-app berbasis AI serta memori dan ringkasan** — alat kecil yang dibuat
+  dari chat dan ringkasan percakapan yang dihasilkan model.
+
+Ketersediaan dan kualitas fitur-fitur di atas mengikuti model dan penyedia
+yang Anda hubungkan. Fitur yang tidak bergantung model — Direct Control,
+Direct Chat, mode background dan layar utama, browser, sandbox, dan kontrol
+aplikasi oleh agen eksternal — tetap bekerja tanpa provider apa pun.
 
 ### Direct Control lewat MCP
 
@@ -148,18 +189,22 @@ pengetikan. **Gunanya:** kendali hanya berjalan atas izin pengguna.
 **Cara pakai:** langkah berisiko seperti pembayaran, SMS, panggilan, dan
 uninstall tidak dapat disetujui melalui MCP — persetujuan selalu di ponsel.
 
-### Fitur agen di dalam aplikasi (opsional)
+### Agen internal
 
-**Apa itu:** selain Direct Control, aplikasi tetap menyediakan mode agen
-internal dengan provider model yang dapat dikonfigurasi pengguna, termasuk
-chat, kontrol ponsel, web, file, data ponsel, dan otomasi terjadwal.
-**Gunanya:** pilihan bagi yang ingin agen berjalan sepenuhnya di aplikasi.
-**Cara pakai:** konfigurasikan provider model di Pengaturan; Direct Control dan
-Direct Chat tidak membutuhkannya.
+**Apa itu:** mode agen bawaan aplikasi yang bekerja dengan model terhubung
+(lihat **Model dan penyedia** di atas), mencakup chat, kontrol ponsel, web,
+file, data ponsel, dan otomasi terjadwal. **Gunanya:** pengalaman lengkap
+dalam satu aplikasi — beri perintah dalam bahasa alami dan agen internal
+menyelesaikannya, tanpa agen eksternal. **Cara pakai:** hubungkan penyedia dan
+pilih model di Pengaturan › Penyedia, aktifkan kontrol ponsel, lalu mulai chat.
+Mode ini setara dengan Direct Control; keduanya dapat dipakai bergantian
+sesuai kebutuhan.
 
 ## Direct Control: Kendali Penuh lewat MCP
 
-Sakelar **Direct Control** mengekspos 36 tool MCP untuk agen eksternal:
+Direct Control adalah salah satu dari dua cara kerja DroidDive; cara lainnya
+adalah agen internal dengan model terhubung. Sakelar **Direct Control**
+mengekspos 36 tool MCP untuk agen eksternal:
 
 - **Sesi:** `direct_open`, `direct_close`, `direct_status`
 - **Membaca layar:** `phone_observe`, `phone_list_elements`, `phone_screenshot`,
@@ -175,10 +220,10 @@ Sakelar **Direct Control** mengekspos 36 tool MCP untuk agen eksternal:
 Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
 (pembayaran, SMS, panggilan, uninstall) tidak dapat disetujui melalui MCP.
 
-| | Agen di dalam aplikasi | DroidDive Direct Control |
+| | Agen internal (model terhubung) | Direct Control (agen eksternal) |
 | --- | --- | --- |
-| **Otak** | Model di dalam aplikasi | Agen AI eksternal Anda |
-| **API key** | Wajib, berbayar per token | Tidak perlu di aplikasi |
+| **Otak** | Model pilihan Anda yang terhubung ke aplikasi | Agen AI eksternal Anda |
+| **API key** | Sesuai penyedia model Anda | Tidak perlu di aplikasi |
 | **Layar** | Latar belakang | Latar belakang **atau** layar utama |
 | **Kendali** | Tugas kalimat, model memutuskan tiap langkah | Tool langsung: agen memutuskan, perangkat mengeksekusi |
 
@@ -186,6 +231,7 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
 
 | Dari | Caranya |
 | --- | --- |
+| **Chat agen internal** | Hubungkan model di Pengaturan › Penyedia, lalu beri perintah bahasa alami di halaman chat; model merencanakan dan menjalankan tugasnya di ponsel |
 | **Direct Chat di aplikasi** | Ketik perintah di halaman chat; agen membacanya dari kotak masuk (`direct_inbox`), menunggu pesan baru secara seketika dengan `direct_wait` (long-poll, bukan polling berkala), dan membalas dengan `direct_reply` di percakapan yang sama — tanpa provider model |
 | **Agen AI eksternal** | Aktifkan koneksi remote, lalu hubungkan agen Anda ke alamat MCP HTTPS yang ditampilkan aplikasi dengan token akses; agen kemudian dapat membuka sesi dan mengendalikan ponsel dari mana pun |
 | **Permintaan model** | Vision, pembuatan/edit media, transkripsi, text-to-speech, ringkasan memori, dan mini-app berbasis AI diarahkan ke agen eksternal melalui kotak masuk yang sama (fondasi External Agent Provider (penyedia agen eksternal)), dengan agen sebagai mesin generasinya |
@@ -203,7 +249,9 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
   pengembang. Jalankan **Pemeriksaan kompatibilitas** untuk memastikan semuanya
   berfungsi. Setelah pairing, helper berjalan lokal dan tidak membutuhkan Wi-Fi.
 
-3. **Hubungkan agen Anda**: di halaman **Hubungkan AI**, nyalakan sakelar
+3. **Pilih cara kerja Anda** — hubungkan model untuk agen internal di
+  **Pengaturan › Penyedia** (API key atau sign-in penyedia yang didukung, lalu
+  pilih model), dan/atau hubungkan agen eksternal Anda: di halaman **Hubungkan AI**, nyalakan sakelar
   **Direct Control**, aktifkan koneksi remote sampai alamat MCP HTTPS muncul, lalu berikan alamat itu ke agen Anda dan masukkan
   token akses melalui penyimpanan kredensial aman agen tersebut. **Jangan pernah
   menempel token di chat, repo, atau log.**
@@ -221,9 +269,9 @@ memakai layar utama.
 - **Sandbox** per percakapan yang menjalankan Python, Node, dan shell di ponsel.
 - **Mini-app**: alat kecil yang dibuat di chat, masing-masing dengan data dan
  layarnya sendiri.
-- **Model internal tetap opsional**: bagi yang ingin, provider model dapat
- dikonfigurasi seperti biasa — tetapi Direct Control dan Direct Chat tidak
- membutuhkannya.
+- **Model pilihan Anda**: hubungkan penyedia dan model untuk agen internal
+ dengan chat bahasa alami, vision, dan fitur media; Direct Control dan Direct
+ Chat tetap berjalan tanpa model bila Anda lebih suka agen eksternal.
 
 ## Ponsel yang Didukung
 
@@ -247,7 +295,8 @@ berfungsi. Chat, web, dan file bekerja dari Android 10.
 ## Cara Kerja
 
 ```text
-Agen AI eksternal (otak)
+Model terhubung (otak agen internal) ──► chat bahasa alami di aplikasi
+Agen AI eksternal (otak Direct Control)
     │ MCP over HTTPS + bearer token
     ▼
 DroidDive (tangan) ──► layar virtual background / layar utama
