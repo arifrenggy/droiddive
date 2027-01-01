@@ -42,6 +42,7 @@ import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.settings.DirectControlSettings
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.Prerequisites
+import com.wangzan101.mika.voice.ExternalVoiceSession
 import com.wangzan101.mika.voice.VoiceCommandQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,7 @@ class DirectControlManager(
         put("screenshot_quota_per_10min", SCREENSHOT_QUOTA)
         put("screenshots_used_10min", screenshotTimes.count { System.currentTimeMillis() - it < QUOTA_WINDOW_MS })
         put("recent_refusals", JsonArray(refusals.toList()))
+        ExternalVoiceSession.statusJson().forEach { (k, v) -> put(k, v) }
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)
@@ -144,6 +146,12 @@ class DirectControlManager(
         VoiceCommandQueue.finish(id, ok, note)
         return buildJsonObject { put("ok", true) }
     }
+
+    override suspend fun nextVoiceTurn(waitSeconds: Int): JsonObject =
+        ExternalVoiceSession.nextTurn(waitSeconds)
+
+    override fun replyVoiceTurn(turnId: String?, text: String): JsonObject =
+        ExternalVoiceSession.reply(turnId, text)
 
     override suspend fun open(mode: String): JsonObject {
         if (!enabled) throw RemoteToolError("Direct Control is off on the phone. Ask the user to enable it in DroidDive settings (Connect AI).")

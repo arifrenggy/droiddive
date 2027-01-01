@@ -326,8 +326,19 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "screen, direct_chime plays a short done/error/attention sound, and direct_privacy blocks screen reads.\n\n" +
             "VOICE COMMANDS. The user can press-to-talk in the app; spoken commands queue for you. " +
             "Keep direct_command_wait running to receive them, execute each with Direct Control, then " +
-            "report with direct_command_done so the user sees the status. As with Skydive, the user can also talk " +
-            "live with their own OpenAI model in the app; that session is separate from you and uses the same phone_* tools."
+            "report with direct_command_done so the user sees the status.\n\n" +
+            "VOICE SESSION WITH YOU (EXTERNAL AGENT). In Suara the user can start a two-way voice session with " +
+            "you, the connected external agent, with no OpenAI key: the phone transcribes each spoken turn " +
+            "(Bahasa Indonesia) and speaks your reply text with Android TTS. This is automatic conversation, " +
+            "not only phone commands: a turn may be a question or plain talk, and you must answer it yourself. " +
+            "While that session is active you are obliged to keep the loop running on your own: call " +
+            "direct_voice_wait, answer the turn with direct_voice_reply, then call direct_voice_wait again, " +
+            "repeating until session_active is false. Never wait for the user to tell you to check, and never " +
+            "leave a turn unanswered. Only when a turn actually needs a phone action do you also use Direct " +
+            "Control phone_* tools (which stay available during the session), then speak the result with " +
+            "direct_voice_reply. Keep replies short and spoken-style in the user's language. As with Skydive, " +
+            "the user can alternatively talk live with their own OpenAI Realtime model in the app; that session " +
+            "is separate from you and uses the same phone_* tools."
     }
 
     override fun definitions(): JsonArray = buildJsonArray {

@@ -9,6 +9,8 @@ import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,8 +41,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Voice console: press-to-talk command queue for the external agent, live
- * OpenAI Realtime session, session history and memory. No chat area.
+ * Voice console: press-to-talk command queue for the external agent, two-way
+ * voice session with that external agent (direct_voice_wait/reply, no OpenAI
+ * key) or live OpenAI Realtime session, session history and memory. No chat area.
  */
 @Composable
 fun VoiceScreen(onBack: () -> Unit) {
@@ -54,6 +57,13 @@ fun VoiceScreen(onBack: () -> Unit) {
     val partial by live.partial.collectAsState()
     val liveError by live.error.collectAsState()
     val commands by VoiceCommandQueue.commands.collectAsState()
+    val extState by ExternalVoiceSession.state.collectAsState()
+    val extPartial by ExternalVoiceSession.partial.collectAsState()
+    val extError by ExternalVoiceSession.error.collectAsState()
+    val extTurns by ExternalVoiceSession.turns.collectAsState()
+    val extLastAgent by ExternalVoiceSession.lastAgentText.collectAsState()
+    val modePrefs = remember { context.getSharedPreferences("voice-ui", android.content.Context.MODE_PRIVATE) }
+    var voiceMode by remember { mutableStateOf(modePrefs.getString("mode", "external") ?: "external") }
     val sessionList by sessions.sessions.collectAsState()
     val notes by memory.notes.collectAsState()
 
@@ -66,7 +76,7 @@ fun VoiceScreen(onBack: () -> Unit) {
     var noteText by remember { mutableStateOf("") }
 
     val recognizer = remember { if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null }
-    DisposableEffect(Unit) { onDispose { recognizer?.destroy(); live.stop() } }
+    DisposableEffect(Unit) { onDispose { recognizer?.destroy(); live.stop(); ExternalVoiceSession.stop() } }
 
     fun startPressToTalk() {
         val rec = recognizer ?: run { heard = "Pengenalan suara tidak tersedia di HP ini"; return }
@@ -98,7 +108,11 @@ fun VoiceScreen(onBack: () -> Unit) {
         if (granted) startPressToTalk() else heard = "Izin mikrofon ditolak"
     }
     val liveMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) live.start()
+        if (granted) { ExternalVoiceSession.stop(); live.start() }
+    }
+    val extMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { live.stop(); ExternalVoiceSession.start(context, sessions, memory) }
+        else heard = "Izin mikrofon ditolak"
     }
 
     PageScaffold("Suara", onBack) {
@@ -111,7 +125,7 @@ fun VoiceScreen(onBack: () -> Unit) {
                 )
                 if (heard.isNotBlank()) Text(heard, style = MikaType.Hint, color = MikaTheme.colors.ink2)
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !listening) {
+                Button(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !listening && (extState == ExternalVoiceState.Idle || extState == ExternalVoiceState.Error)) {
                     Text(if (listening) "Mendengarkan…" else "Tekan untuk bicara")
                 }
             }
@@ -124,6 +138,81 @@ fun VoiceScreen(onBack: () -> Unit) {
                 })
             }
         }
+        GroupLabel("Sesi suara dua arah")
+        GroupCard {
+            Column(Modifier.padding(16.dp)) {
+                Text("Pilih lawan bicara sesi suara:", style = MikaType.Body, color = MikaTheme.colors.ink)
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    if (voiceMode == "external") {
+                        Button(onClick = {}) { Text("Agen eksternal") }
+                    } else {
+                        OutlinedButton(onClick = {
+                            voiceMode = "external"; modePrefs.edit().putString("mode", "external").apply(); live.stop()
+                        }) { Text("Agen eksternal") }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    if (voiceMode == "openai") {
+                        Button(onClick = {}) { Text("OpenAI Realtime") }
+                    } else {
+                        OutlinedButton(onClick = {
+                            voiceMode = "openai"; modePrefs.edit().putString("mode", "openai").apply(); ExternalVoiceSession.stop()
+                        }) { Text("OpenAI Realtime") }
+                    }
+                }
+            }
+        }
+        if (voiceMode == "external") {
+        GroupLabel("Sesi suara agen eksternal (tanpa kunci OpenAI)")
+        GroupCard {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    when (extState) {
+                        ExternalVoiceState.Idle -> "Sesi mati. Mikrofon hanya aktif saat sesi berjalan."
+                        ExternalVoiceState.Listening -> "● Mikrofon aktif — mendengarkan, bicara sekarang"
+                        ExternalVoiceState.WaitingAgent -> "● Mikrofon aktif — giliran terkirim, menunggu agen menjawab"
+                        ExternalVoiceState.Speaking -> "● Agen bicara lewat speaker HP — tekan Sela untuk memotong"
+                        ExternalVoiceState.Error -> "Error: ${extError ?: ""}"
+                    },
+                    style = MikaType.Body, color = MikaTheme.colors.ink,
+                )
+                if (extPartial.isNotBlank()) Text(extPartial, style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                extTurns.firstOrNull()?.let { last ->
+                    Text("Kamu: ${last.text}", style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                }
+                if (extLastAgent.isNotBlank()) {
+                    Text("Agen: $extLastAgent", style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Bicara bebas: tanya atau ngobrol, bukan hanya perintah HP. Agen terhubung MCP menjawab " +
+                        "otomatis tiap giliran (direct_voice_wait → direct_voice_reply) dan suaranya diucapkan HP. " +
+                        "Bila perlu aksi HP, agen memakai Direct Control seperti biasa selama sesi ini.",
+                    style = MikaType.Hint, color = MikaTheme.colors.ink2,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (extState == ExternalVoiceState.Idle || extState == ExternalVoiceState.Error) {
+                    Button(onClick = { extMicPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
+                        Text("Mulai sesi agen eksternal")
+                    }
+                } else {
+                    if (extState == ExternalVoiceState.Speaking) {
+                        Button(onClick = { ExternalVoiceSession.interrupt() }) { Text("Sela — berhenti bicara") }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    OutlinedButton(onClick = { ExternalVoiceSession.stop() }) { Text("Stop sesi") }
+                }
+            }
+            extTurns.take(5).forEach { turn ->
+                ListRow(null, turn.text, when (turn.status) {
+                    ExternalTurnStatus.Queued -> "terkirim, menunggu agen"
+                    ExternalTurnStatus.Working -> "dijawab agen"
+                    ExternalTurnStatus.Answered -> "sudah dijawab"
+                })
+            }
+        }
+        }
+        if (voiceMode == "openai") {
         GroupLabel("Sesi suara live (OpenAI)")
         GroupCard {
             Column(Modifier.padding(16.dp)) {
@@ -159,9 +248,10 @@ fun VoiceScreen(onBack: () -> Unit) {
                 }) { Text("Simpan penghubung OpenAI") }
             }
         }
+        }
         GroupLabel("Session suara")
         GroupCard {
-            if (sessionList.isEmpty()) ListRow(null, "Belum ada session", "Transkrip sesi live tersimpan di sini", first = true)
+            if (sessionList.isEmpty()) ListRow(null, "Belum ada session", "Transkrip sesi suara tersimpan di sini", first = true)
             sessionList.take(10).forEachIndexed { i, s ->
                 ListRow(
                     null,

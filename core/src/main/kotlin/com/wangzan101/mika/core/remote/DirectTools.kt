@@ -57,6 +57,18 @@ interface DirectPort {
         buildJsonObject { put("ok", true); put("command", kotlinx.serialization.json.JsonNull) }
     fun finishVoiceCommand(id: String, ok: Boolean, note: String): JsonObject =
         buildJsonObject { put("ok", true) }
+    /**
+     * Next user turn of the external-agent voice session (long-poll), or turn:null.
+     * session_active=false means the user has not started that session on the phone.
+     */
+    suspend fun nextVoiceTurn(waitSeconds: Int): JsonObject =
+        buildJsonObject {
+            put("ok", true); put("session_active", false)
+            put("turn", kotlinx.serialization.json.JsonNull)
+        }
+    /** Speak the agent's reply text on the phone (Android TTS) in that voice session. */
+    fun replyVoiceTurn(turnId: String?, text: String): JsonObject =
+        buildJsonObject { put("ok", false); put("error", "voice_session_inactive") }
     /** Subtitle pill on the main screen (Reflex/Freefall pattern). Main session only. */
     fun say(text: String): JsonObject = buildJsonObject { put("ok", false); put("error", "main_session_required") }
     /** Ink annotation label on the main screen. Main session only. */
@@ -109,6 +121,11 @@ class DirectTools(private val port: DirectPort) {
         ROUTE -> routeCall(args)
         HEALTH -> DirectResult(port.health())
         CHIME -> DirectResult(port.chime(args["kind"]?.jsonPrimitive?.contentOrNull ?: "done"))
+        VOICE_WAIT -> DirectResult(port.nextVoiceTurn(
+            (args["wait_seconds"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 25).coerceIn(0, 55)))
+        VOICE_REPLY -> DirectResult(port.replyVoiceTurn(
+            args["turn_id"]?.jsonPrimitive?.contentOrNull,
+            args["text"]?.jsonPrimitive?.contentOrNull ?: ""))
         COMMAND_DONE -> DirectResult(port.finishVoiceCommand(
             args["id"]?.jsonPrimitive?.contentOrNull ?: "",
             args["ok"]?.jsonPrimitive?.booleanOrNull ?: true,
@@ -243,6 +260,8 @@ class DirectTools(private val port: DirectPort) {
         const val BATCH = "direct_batch"
         const val COMMAND_WAIT = "direct_command_wait"
         const val COMMAND_DONE = "direct_command_done"
+        const val VOICE_WAIT = "direct_voice_wait"
+        const val VOICE_REPLY = "direct_voice_reply"
         const val SAY = "direct_say"
         const val ANNOTATE = "direct_annotate"
         const val PRIVACY = "direct_privacy"
@@ -399,6 +418,31 @@ class DirectTools(private val port: DirectPort) {
             RemoteTool(CHIME,
                 "Play a short chime on the phone: done, error or attention. Use sparingly to signal completion.",
                 schema(buildJsonObject { put("kind", buildJsonObject { put("type", "string") }) }), false),
+            RemoteTool(
+                VOICE_WAIT,
+                "Wait for the user's next spoken turn in the external-agent voice session (Suara > Agen eksternal " +
+                    "in the app; no OpenAI key needed). Long-polls up to wait_seconds (max 55). Returns " +
+                    "{session_active, turn:{id,text}, history, memory} or turn:null on timeout. A turn may be a " +
+                    "question or plain conversation, not only a phone command: answer EVERY turn automatically " +
+                    "with direct_voice_reply while the session is active, without waiting for the user to tell you " +
+                    "to check. Use Direct Control phone_* tools only when the turn needs a phone action, then " +
+                    "speak the result. After replying, call direct_voice_wait again and keep this loop running " +
+                    "until session_active is false.",
+                schema(buildJsonObject {
+                    put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 0); put("maximum", 55) })
+                }), true,
+            ),
+            RemoteTool(
+                VOICE_REPLY,
+                "Speak your reply to the current voice-session turn on the phone with Android TTS (Bahasa " +
+                    "Indonesia). Answer questions and conversation directly here; if you used Direct Control for " +
+                    "a phone action, speak the outcome. Keep it short and spoken-style. Then immediately call " +
+                    "direct_voice_wait again to keep the automatic loop going.",
+                schema(buildJsonObject {
+                    put("text", buildJsonObject { put("type", "string") })
+                    put("turn_id", buildJsonObject { put("type", "string") })
+                }, listOf("text")), false,
+            ),
             RemoteTool(
                 COMMAND_DONE,
                 "Report a voice command finished (ok true/false, short note shown to the user).",

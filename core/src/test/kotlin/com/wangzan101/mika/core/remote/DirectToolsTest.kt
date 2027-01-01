@@ -24,6 +24,15 @@ class DirectToolsTest {
         }
         override suspend fun close(): JsonObject { opened = false; return buildJsonObject { put("ok", true) } }
         override fun status(): JsonObject = buildJsonObject { put("ok", true); put("session_open", opened) }
+        var voiceReply: String? = null
+        override suspend fun nextVoiceTurn(waitSeconds: Int): JsonObject = buildJsonObject {
+            put("ok", true); put("session_active", true)
+            put("turn", buildJsonObject { put("id", "t1"); put("text", "halo, apa kabar?") })
+        }
+        override fun replyVoiceTurn(turnId: String?, text: String): JsonObject {
+            voiceReply = text
+            return buildJsonObject { put("ok", true); put("turn_id", turnId ?: "") }
+        }
         override suspend fun callTool(name: String, args: JsonObject): DirectResult {
             calls += name
             val ok = args["fail"] == null
@@ -34,8 +43,9 @@ class DirectToolsTest {
     @Test fun exposesSessionAndAllowlistedPhoneToolsOnly() {
         val tools = DirectTools(FakePort())
         val names = tools.tools.map { it.name }
-        assertEquals(45, names.size)
+        assertEquals(47, names.size)
         assertTrue(names.containsAll(listOf("direct_open", "direct_close", "direct_status", "direct_batch")))
+        assertTrue(names.containsAll(listOf("direct_voice_wait", "direct_voice_reply")))
         assertTrue(names.containsAll(listOf("phone_observe", "phone_launch_app", "phone_run", "phone_tap", "phone_screenshot")))
         // Brain-role, vision-model and root tools stay out.
         for (banned in listOf("direct_inbox", "direct_reply", "direct_wait", "direct_webhook_set",
@@ -73,6 +83,18 @@ class DirectToolsTest {
         } catch (expected: RemoteToolError) {
             // expected
         }
+    }
+
+    @Test fun voiceSessionToolsRouteToPort() = runTest {
+        val port = FakePort()
+        val tools = DirectTools(port)
+        val wait = tools.call("direct_voice_wait", buildJsonObject { put("wait_seconds", 1) })
+        assertEquals(JsonPrimitive(true), wait["session_active"])
+        val reply = tools.call("direct_voice_reply", buildJsonObject {
+            put("turn_id", "t1"); put("text", "Kabar baik!")
+        })
+        assertEquals(JsonPrimitive(true), reply["ok"])
+        assertEquals("Kabar baik!", port.voiceReply)
     }
 
     @Test fun batchRunsStepsAndStopsOnError() = runTest {
