@@ -75,8 +75,8 @@
     <string name="tool_tap">Ketuk</string>
     <string name="tool_type">Ketik teks</string>
     <string name="tool_clear">Kosongkan kolom</string>
-    <string name="tool_mika_status">Lihat status Mika</string>
-    <string name="tool_mika_open_screen">Buka halaman Mika</string>
+    <string name="tool_mika_status">Lihat status DroidDive</string>
+    <string name="tool_mika_open_screen">Buka halaman DroidDive</string>
     <string name="tool_mika_open_file">Buka file</string>
     <string name="tool_mika_notify">Kirim notifikasi</string>
     <string name="tool_mika_copy">Salin teks</string>
@@ -112,10 +112,10 @@
     <string name="tool_update_directory_description">Perbarui deskripsi folder</string>
     <string name="tool_search_settings">Cari pengaturan</string>
     <string name="tool_get_setting">Baca pengaturan</string>
-    <string name="tool_diag_health">Periksa kesehatan Mika</string>
+    <string name="tool_diag_health">Periksa kesehatan DroidDive</string>
     <string name="tool_diag_failures">Daftar kegagalan terbaru</string>
     <string name="tool_diag_run">Diagnosis eksekusi</string>
-    <string name="tool_diag_logs">Cari log Mika</string>
+    <string name="tool_diag_logs">Cari log DroidDive</string>
     <string name="tool_diag_connection">Diagnosis koneksi</string>
     <string name="tool_diag_config_snapshot">Baca cuplikan pengaturan</string>
 </resources>
