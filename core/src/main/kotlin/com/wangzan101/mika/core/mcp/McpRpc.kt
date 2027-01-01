@@ -326,8 +326,8 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "screen, direct_chime plays a short done/error/attention sound, and direct_privacy blocks screen reads.\n\n" +
             "VOICE COMMANDS. The user can press-to-talk in the app; spoken commands queue for you. " +
             "Keep direct_command_wait running to receive them, execute each with Direct Control, then " +
-            "report with direct_command_done so the user sees the status. The app also has a live voice " +
-            "session with the user's own OpenAI model; it is separate from you and uses the same phone_* tools."
+            "report with direct_command_done so the user sees the status. As with Skydive, the user can also talk " +
+            "live with their own OpenAI model in the app; that session is separate from you and uses the same phone_* tools."
     }
 
     override fun definitions(): JsonArray = buildJsonArray {

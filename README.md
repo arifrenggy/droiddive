@@ -1,8 +1,8 @@
 # DroidDive
 
-**Alternatif Skydive untuk ponsel Android: tangan untuk agen AI Anda, plus sesi suara live.**
+**Alternatif Skydive untuk ponsel Android: tangan untuk agen AI Anda.**
 
-DroidDive memberi agen AI eksternal Anda kendali langsung atas ponsel Android melalui MCP (Direct Control), dan memberi Anda sesi suara live dua arah dengan model OpenAI yang Anda hubungkan sendiri. Tidak ada area chat dan tidak ada agen internal yang berpikir sendiri di dalam aplikasi: yang berpikir adalah agen eksternal Anda, atau model suara live yang Anda pilih.
+DroidDive memberi agen AI eksternal Anda kendali langsung atas ponsel Android melalui MCP (Direct Control). Seperti Skydive, Anda juga bisa memberi perintah dengan suara dan berbicara dua arah secara live dengan model OpenAI yang Anda hubungkan sendiri. Tidak ada area chat dan tidak ada agen internal yang berpikir sendiri di dalam aplikasi: yang berpikir adalah agen eksternal Anda, atau model yang Anda pilih untuk sesi suara.
 
 Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Versi 0.0.1 · Package `com.droiddive.id`
 
@@ -10,11 +10,11 @@ Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Ve
 
 1. **Direct Control (agen eksternal)** — agen AI di luar ponsel menyambung lewat MCP (remote/Tailscale, USB, atau Wi-Fi dengan token), membuka sesi, mengamati layar, bertindak, dan memverifikasi. Mode **background** bekerja di layar virtual terpisah sehingga layar utama Anda bebas; mode **layar utama** menggerakkan layar Anda langsung untuk panduan, dengan indikator jelas dan berhenti saat Anda menyentuh layar.
 2. **Perintah suara** — tekan tombol bicara, ucapkan perintah (Bahasa Indonesia didukung), transkrip masuk antrean perintah. Agen terhubung mengambilnya dengan `direct_command_wait`, menjalankannya lewat Direct Control, dan melaporkan status (terkirim/dikerjakan/selesai/gagal) yang terlihat di aplikasi.
-3. **Sesi suara live (OpenAI)** — bicara dua arah secara live dengan model OpenAI Realtime memakai kunci API Anda sendiri (tersimpan terenkripsi di ponsel). Model dapat memanggil tool `phone_*` yang sama seperti agen eksternal, melalui gerbang keamanan yang sama. Anda bisa menyela kapan pun (barge-in). Transkrip tersimpan sebagai session suara, dan catatan memori yang Anda kelola ikut menjadi konteks sesi berikutnya.
+3. **Sesi suara (OpenAI)** — bicara dua arah secara live dengan model OpenAI Realtime memakai kunci API Anda sendiri (tersimpan terenkripsi di ponsel). Model dapat memanggil tool `phone_*` yang sama seperti agen eksternal, melalui gerbang keamanan yang sama. Anda bisa menyela kapan pun (barge-in). Transkrip tersimpan sebagai session suara, dan catatan memori yang Anda kelola ikut menjadi konteks sesi berikutnya.
 
 ## Fitur
 
-- **Direct Control MCP**: `direct_open`/`direct_close`/`direct_status`/`direct_batch`, 29 tool `phone_*` (amati, daftar elemen, screenshot, ketuk, gulir, ketik, buka aplikasi, tautan, dan lainnya), plus `direct_command_wait`/`direct_command_done` untuk antrean perintah suara.
+- **Direct Control MCP (45 tool)**: sesi `direct_open`/`direct_close`/`direct_status`/`direct_batch`, 29 tool `phone_*` (amati, daftar elemen, screenshot, ketuk, gulir, ketik, buka aplikasi, tautan, dan lainnya), antrean perintah suara `direct_command_wait`/`direct_command_done`, dan tool pendukung di bawah ini.
 - **Dua mode layar**: background (layar virtual) dan layar utama dengan safeguard sentuh (`user_took_over`).
 - **Koneksi**: remote/Tailscale, USB, Wi-Fi, token akses, Connect AI.
 - **Phone control**: helper + wireless debugging, Accessibility, self-check kompatibilitas.
@@ -36,7 +36,7 @@ Yang sengaja **tidak** ada: area chat, Direct Chat, agen internal, sandbox/proot
 
 1. Install APK arm64, selesaikan phone control (wireless debugging) dan Accessibility.
 2. Nyalakan **Direct Control**, buka **Connect AI**, salin alamat MCP + token ke agen Anda.
-3. Untuk suara live: buka **Suara**, isi kunci API OpenAI, model Realtime, dan suara, lalu **Mulai sesi live**.
+3. Untuk sesi suara: buka **Suara**, isi kunci API OpenAI, model Realtime, dan suara, lalu **Mulai sesi live**.
 
 ## Terima kasih
 
