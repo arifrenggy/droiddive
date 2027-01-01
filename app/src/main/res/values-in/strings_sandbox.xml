@@ -6,7 +6,7 @@
     <string name="install_skills">Menyinkronkan skrip keterampilan</string>
     <string name="install_interrupted">Penyiapan terhenti; Anda bisa mencoba lagi</string>
     <string name="install_checksum">Checksum berkas tidak cocok</string>
-    <string name="install_unpack_failed">Gagal mengekstrak lingkungan; silakan instal ulang DroidDive: %1$s</string>
+    <string name="install_unpack_failed">Gagal mengekstrak lingkungan; Anda bisa mencoba lagi: %1$s</string>
     <string name="install_unsupported">Tidak didukung di perangkat ini (perlu arm64)</string>
     <string name="install_no_space">Ruang tidak cukup: perlu %1$d MB (tersisa %2$d MB)</string>
     <string name="install_cannot_start">Lingkungan tidak mau mulai: %1$s</string>
@@ -25,4 +25,8 @@
     <string name="sandbox_reset_sub">Jika ada masalah: hapus lalu siapkan lagi</string>
     <string name="sandbox_reset">Reset lingkungan</string>
     <string name="reset">Reset</string>
+    <string name="install_download">Mengunduh lingkungan (sekitar 61 MB)</string>
+    <string name="install_download_failed">Gagal mengunduh lingkungan; periksa koneksi lalu coba lagi: %1$s</string>
+    <string name="sandbox_download">Unduh lingkungan</string>
+    <string name="sandbox_download_sub">Sekitar 61 MB, sekali saja. Diperlukan sebelum skrip dan alat berkas bisa berjalan; diverifikasi sebelum dipakai.</string>
 </resources>

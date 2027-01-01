@@ -6,7 +6,7 @@
     <string name="install_skills">Syncing skill scripts</string>
     <string name="install_interrupted">Setup was interrupted; you can retry</string>
     <string name="install_checksum">File checksum mismatch</string>
-    <string name="install_unpack_failed">Couldn’t unpack the environment; please reinstall DroidDive: %1$s</string>
+    <string name="install_unpack_failed">Couldn’t unpack the environment; you can retry: %1$s</string>
     <string name="install_unsupported">Not supported on this device (needs arm64)</string>
     <string name="install_no_space">Not enough space: needs %1$d MB (%2$d MB free)</string>
     <string name="install_cannot_start">The environment won’t start: %1$s</string>
@@ -25,4 +25,8 @@
     <string name="sandbox_reset_sub">For when something’s wrong: deletes it and sets it up again</string>
     <string name="sandbox_reset">Reset environment</string>
     <string name="reset">Reset</string>
+    <string name="install_download">Downloading environment (about 61 MB)</string>
+    <string name="install_download_failed">Couldn\'t download the environment; check your connection and retry: %1$s</string>
+    <string name="sandbox_download">Download environment</string>
+    <string name="sandbox_download_sub">About 61 MB, once. Needed before scripts and file tools can run; verified before use.</string>
 </resources>

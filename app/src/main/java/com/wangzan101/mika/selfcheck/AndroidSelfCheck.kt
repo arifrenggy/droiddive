@@ -667,7 +667,7 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
             // 不为自检现装运行环境(要好几分钟);坏了的把记下的原因带出来
             is SandboxStatus.Broken -> return CheckOutcome.partial("runtime broken: ${st.reason}", Advice.SandboxNotPrepared)
             is SandboxStatus.Installing -> return CheckOutcome.partial("runtime preparing (${st.percent}%, ${st.step})", Advice.SandboxNotPrepared)
-            SandboxStatus.NotInstalled -> return CheckOutcome.partial("runtime not prepared (NotInstalled)", Advice.SandboxNotPrepared)
+            SandboxStatus.NotInstalled -> return CheckOutcome.partial("runtime not downloaded yet; sandbox downloads about 61 MB on first use (Settings > Advanced to download now)", Advice.SandboxNotPrepared)
         }
         val box = AndroidSandbox(app, state)
         // 命令出错(比如断网过滤装不上被拒)照实记下;取消照常往外抛

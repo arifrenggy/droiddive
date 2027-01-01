@@ -22,11 +22,15 @@ import java.security.MessageDigest
 class BundledRuntimeTest {
     @get:Rule val texts = ChineseTexts()
 
-    private val asset = File("src/main/assets/${BundledRuntime.ASSET}")
+    // Rootfs tidak lagi di repo/APK: asset Release yang sama, diverifikasi SHA-256 tertanam saat unduh.
+    private val asset = File("src/main/assets/runtime/rootfs.tar.xz")
     private val manifest = Json.parseToJsonElement(File("src/main/assets/runtime/packages.json").readText()).jsonObject
 
     @Test
     fun assetMatchesGeneratedConstants() {
+        assertTrue(BundledRuntime.DOWNLOAD_URL.startsWith("https://github.com/arifrenggy/droiddive/releases/download/rootfs-"))
+        assertTrue(BundledRuntime.DOWNLOAD_URL.endsWith("/rootfs.tar.xz"))
+        if (!asset.isFile) return // rootfs kini unduhan terpisah, tidak ada di repo
         assertEquals(BundledRuntime.BYTES, asset.length())
         val sha = MessageDigest.getInstance("SHA-256").digest(asset.readBytes()).joinToString("") { "%02x".format(it) }
         assertEquals("rerun tools/sandbox/build-runtime.py", BundledRuntime.SHA256, sha)
@@ -45,6 +49,7 @@ class BundledRuntimeTest {
 
     @Test
     fun bundledRuntimeInstalls() = runBlocking {
+        if (!asset.isFile) return@runBlocking // butuh rootfs unduhan; diuji di perangkat setelah unduh
         val tmp = Files.createTempDirectory("bundled-runtime").toFile()
         val dirs = SandboxDirs(File(tmp, "files/sandbox"), File(tmp, "cache/proot-tmp"), File(tmp, "lib"), JVM_GATE, SandboxTree())
         val state = SandboxState(dirs, File(tmp, "files/sandbox-settings.json")) { listOf("arm64-v8a") }

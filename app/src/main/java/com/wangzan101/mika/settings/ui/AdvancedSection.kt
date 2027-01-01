@@ -155,6 +155,7 @@ fun AdvancedSettings() {
         },
         onClearWorkspace = { w -> clearing { usageReader.clear(w.dirName) } },
         onClearAll = { clearing { usageReader.clearAll() } },
+        onDownload = { RuntimePreparer.ensure(context, retryFailed = true) },
         onReset = {
             scope.launch {
                 RootfsInstaller.create(context).reset()
@@ -173,6 +174,7 @@ fun AdvancedSection(
     isolationIssue: Boolean,
     onNetworkChange: (Boolean) -> Unit,
     onReset: () -> Unit,
+    onDownload: () -> Unit = {},
     /** 已用空间;还没读出来为 null(这一组先不显示)。 */
     usage: SandboxUsage? = null,
     onOpenTerminal: (WorkspaceUsage) -> Unit = {},
@@ -196,6 +198,16 @@ fun AdvancedSection(
     }
 
     usage?.let { u -> UsageGroup(u, onClear = { clearing = it }, onClearAll = { clearingAll = true }) }
+
+    if (status is SandboxStatus.NotInstalled || status is SandboxStatus.Broken) {
+        GroupCard(Modifier.padding(top = 12.dp)) {
+            ListRow(
+                null, tr(R.string.sandbox_download), tr(R.string.sandbox_download_sub), first = true,
+                onClick = onDownload,
+                modifier = Modifier.testTag("sandbox-download"),
+            )
+        }
+    }
 
     GroupCard(Modifier.padding(top = 12.dp)) {
         ListRow(

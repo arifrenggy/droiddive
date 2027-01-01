@@ -37,10 +37,10 @@ class RuntimeBundle(
     val open: () -> InputStream,
 ) {
     companion object {
-        fun bundled(context: Context): RuntimeBundle = RuntimeBundle(
+        fun bundled(context: Context, onDownloadProgress: (Int) -> Unit = {}): RuntimeBundle = RuntimeBundle(
             BundledRuntime.VERSION, BundledRuntime.SHA256,
             BundledRuntime.FILE_BYTES + BundledRuntime.FILE_BYTES / 4 + (64L shl 20), BundledRuntime.ENTRIES + 1000,
-        ) { context.assets.open(BundledRuntime.ASSET) }
+        ) { RootfsDownload.open(context, onDownloadProgress) }
     }
 }
 
@@ -339,8 +339,12 @@ class RootfsInstaller(
         fun create(context: Context): RootfsInstaller {
             val app = context.applicationContext
             val dirs = SandboxDirs(app)
+            val state = SandboxState.get(app)
             return RootfsInstaller(
-                dirs, SandboxState.get(app), RuntimeBundle.bundled(app),
+                dirs, state,
+                RuntimeBundle.bundled(app) { pct ->
+                    state.installing(tr(R.string.install_download), 5 + pct * 80 / 100)
+                },
                 clientScript = { runCatching { app.assets.open("sandbox/mika").use { it.readBytes() } }.getOrNull() },
                 dnsServers = { AndroidSandbox.dns(app) },
                 syncSkills = { SkillsSync.sync(dirs) },

@@ -93,7 +93,7 @@ Cukup beri perintah, lewat chat agen internal dengan model Anda atau lewat agen 
 
 ### Sandbox, file, dan kode
 
-**Apa:** Setiap percakapan punya sandbox Linux yang menjalankan Python, Node, dan shell di ponsel, dengan akses file percakapan dan file perangkat yang Anda izinkan. **Guna:** Analisis data, grafik, konversi dokumen, PDF, spreadsheet, dan pekerjaan komputasi lain langsung di ponsel. **Cara pakai:** Lampirkan file dan beri perintah, misalnya "buat grafik pengeluaran dari file ini".
+**Apa:** Setiap percakapan punya sandbox Linux yang menjalankan Python, Node, dan shell di ponsel, dengan akses file percakapan dan file perangkat yang Anda izinkan. **Guna:** Analisis data, grafik, konversi dokumen, PDF, spreadsheet, dan pekerjaan komputasi lain langsung di ponsel. **Cara pakai:** Lampirkan file dan beri perintah, misalnya "buat grafik pengeluaran dari file ini". Catatan: agar APK tetap kecil, runtime sandbox (sekitar 61 MB) tidak ikut di dalam APK; runtime diunduh sekali dari rilis resmi proyek saat sandbox pertama dipakai (atau lewat Pengaturan), diverifikasi checksum-nya, lalu tersimpan di ponsel. Tanpa unduhan pertama itu, fitur sandbox belum bisa berjalan dan butuh koneksi internet.
 
 ### Mini-app
 

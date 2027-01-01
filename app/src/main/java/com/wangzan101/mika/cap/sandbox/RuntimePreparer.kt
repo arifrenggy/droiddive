@@ -32,6 +32,9 @@ object RuntimePreparer {
     fun ensure(context: Context, retryFailed: Boolean = false): Job? {
         current?.let { return it }
         val app = context.applicationContext
+        // Rootfs kini unduhan ~61 MB: jangan unduh diam-diam saat startup.
+        // Hanya pemakaian sandbox / aksi eksplisit (retryFailed) yang memicu unduhan.
+        if (!retryFailed && !RootfsDownload.isDownloaded(app)) return null
         val state = SandboxState.get(app)
         if (!needsWork(
                 state.status.value, state.installedVersion, BundledRuntime.VERSION,
