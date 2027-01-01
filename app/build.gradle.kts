@@ -21,7 +21,7 @@ android {
         applicationId = "com.droiddive.id"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
+        versionCode = 5
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
@@ -33,6 +33,10 @@ android {
     // 沙箱程序只有 arm64 版本(jniLibs/arm64-v8a);APK 不限 ABI,别的设备照常安装、显示「此设备不支持沙箱」。
     // 沙箱程序要从 nativeLibraryDir 直接执行,安装时必须解到磁盘
     packaging {
+        // Dex dikompresi di APK (hemat puluhan MB); native lib tetap diekstrak untuk helper/sandbox.
+        dex {
+            useLegacyPackaging = true
+        }
         jniLibs {
             useLegacyPackaging = true
             // 离线识别(sherpa-onnx AAR)只用 arm64-v8a;AAR 里另外几种架构的库不打进 APK,别的设备显示「此设备不支持离线识别」。
@@ -63,6 +67,7 @@ android {
     // 组件库的开发页 assets/miniapp-lib/1/test.html 留在源码里(在那个目录起本地服务器就能打开),不进 APK;
     // 写了这一项就不再套 aapt 的缺省规则,前面几条照抄缺省(隐藏文件、版本库目录、备份文件)
     androidResources {
+        // rootfs tidak lagi di APK (unduhan terpisah); xz tetap tidak dikompresi ulang bila ada asset .xz lain
         noCompress += "xz"
         // Tesseract assets.openFd() requires an uncompressed entry; traineddata is already compressed
         noCompress += "traineddata"
@@ -91,6 +96,11 @@ android {
         }
         // 看流畅度用的包:和发布版一样不可调试(调试包不做预先编译,界面慢好几倍,手感不作数),
         // 用本机调试签名,能直接覆盖调试包、保留数据;可被性能工具采样。./gradlew :app:assemblePerf
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         create("perf") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
