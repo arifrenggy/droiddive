@@ -70,7 +70,7 @@ class RemoteAccess(
     fun handle(req: HttpRequest, next: (HttpRequest) -> HttpResponse): HttpResponse = when (val verdict = check(req)) {
         is Verdict.Reject -> if (protocol != null && req.path == protocol.path)
             protocol.rejected(verdict.status, verdict.message, verdict.headers)
-        else RemoteTaskApi.error(verdict.status, "access_denied", verdict.message, verdict.headers)
+        else HttpResponse.error(verdict.status, "access_denied", verdict.message, verdict.headers)
         is Verdict.Pass -> next(req.ownedBy(verdict.owner, verdict.client, verdict.grant))
     }
 

@@ -56,6 +56,11 @@ class HttpResponse(
 
         fun empty(status: Int, extra: Map<String, String> = emptyMap()) = HttpResponse(status, ByteArray(0), extra)
 
+        fun error(status: Int, code: String, message: String, headers: Map<String, String> = emptyMap()): HttpResponse {
+            val esc = { v: String -> v.replace("\\", "\\\\").replace("\"", "\\\"") }
+            return json(status, "{\"error\":{\"code\":\"${esc(code)}\",\"message\":\"${esc(message)}\"}}", headers)
+        }
+
         fun streaming(status: Int, headers: Map<String, String>, stream: (OutputStream) -> Unit) =
             HttpResponse(status, ByteArray(0), headers, stream)
     }
