@@ -21,7 +21,7 @@ Android 12+ · Open source dan gratis · Tanpa root · Versi 0.0.1 · Package `c
 
 Cukup beri perintah ke agen Anda. Contohnya:
 
-- **Aplikasi**: "Buka YouTube dan cari video tentang …", "Rangkum obrolan grup hari
+- **Aplikasi**: "Buka aplikasi video dan cari topik …", "Rangkum obrolan grup hari
  ini" — agen membuka aplikasi di latar belakang, membaca layarnya, dan melaporkan
  hasilnya tanpa mengambil alih layar Anda.
 - **Panduan langsung**: "Tunjukkan cara mengubah pengaturan ini" — agen beralih ke
@@ -35,6 +35,129 @@ Cukup beri perintah ke agen Anda. Contohnya:
  dibagikan melalui ponsel.
 - **Data ponsel dan otomasi**: kalender, alarm, pengingat, dan mini-app kecil
  dengan data dan layarnya sendiri.
+
+## Fitur
+
+### Direct Control lewat MCP
+
+**Apa itu:** sakelar yang mengekspos 36 tool MCP agar agen AI eksternal mana pun
+dapat mengendalikan ponsel secara langsung, tanpa model internal dan tanpa API
+key di dalam aplikasi. **Gunanya:** agen Anda yang memutuskan setiap langkah,
+DroidDive yang mengeksekusinya di perangkat. **Cara pakai:** nyalakan sakelar
+Direct Control di halaman Hubungkan AI, hubungkan agen ke alamat MCP dengan
+token akses, lalu agen membuka sesi dengan `direct_open`.
+
+### Mode background (layar virtual)
+
+**Apa itu:** aplikasi dibuka dan dioperasikan di layar virtual terpisah.
+**Gunanya:** pekerjaan berjalan tanpa mengambil alih layar utama, sehingga ponsel
+tetap bebas dipakai. **Cara pakai:** agen membuka sesi mode `background`, lalu
+meluncurkan dan mengoperasikan aplikasi di dalamnya; hasil akhir dapat
+ditampilkan ke layar utama bila perlu.
+
+### Mode layar utama
+
+**Apa itu:** agen menggerakkan layar utama secara langsung melalui Accessibility.
+**Gunanya:** panduan langsung langkah demi langkah, misalnya menunjukkan cara
+mengubah sebuah pengaturan. **Cara pakai:** agen membuka sesi mode `main`;
+chip indikator selalu tampil selama kendali aktif, dan sentuhan pengguna
+menghentikan kendali seketika sampai sesi dibuka ulang secara eksplisit.
+
+### Baca layar dan screenshot
+
+**Apa itu:** tool untuk membaca struktur layar (elemen beserta ref untuk
+ketukan), mencari dan mengekstrak teks, menunggu elemen muncul, dan mengambil
+screenshot. **Gunanya:** agen memahami isi layar seperti manusia membaca,
+tanpa integrasi khusus per aplikasi. **Cara pakai:** agen membaca layar sekali,
+lalu menekan elemen berdasarkan ref-nya.
+
+### Kontrol aplikasi
+
+**Apa itu:** tool untuk mendaftar aplikasi terpasang, meluncurkan aplikasi,
+membuka tautan, membagikan teks, serta menekan, menggulir, menggeser, mengetik,
+menghapus teks, dan menekan tombol sistem. **Gunanya:** hampir semua tugas
+di dalam aplikasi dapat dilakukan agen. **Cara pakai:** agen meluncurkan
+aplikasi target, membaca layarnya, lalu menjalankan aksi yang dibutuhkan.
+
+### Batch perintah
+
+**Apa itu:** `direct_batch` menjalankan urutan langkah yang dapat diprediksi
+dalam satu panggilan MCP, dieksekusi di perangkat dengan safety gate yang sama
+dan hasil per langkah. **Gunanya:** lebih cepat dan hemat panggilan — satu kali
+baca, satu batch, satu verifikasi. **Cara pakai:** agen mengirim daftar langkah
+beserta argumennya dalam satu panggilan.
+
+### Direct Chat
+
+**Apa itu:** halaman chat di aplikasi yang terhubung langsung ke agen eksternal
+melalui kotak masuk, tanpa provider model. **Gunanya:** memberi perintah dan
+menerima balasan di percakapan yang sama, termasuk perintah mengendalikan
+ponsel. **Cara pakai:** ketik pesan di chat; agen membacanya dengan
+`direct_inbox` dan membalas dengan `direct_reply`.
+
+### Pemberitahuan pesan seketika
+
+**Apa itu:** `direct_wait`, long-poll yang menahan koneksi sampai ada pesan
+Direct Chat baru, lalu kembali seketika. **Gunanya:** agen langsung tahu saat
+pesan masuk, tanpa polling berkala dan tanpa menunggu lama. **Cara pakai:**
+agen menunggu dengan `direct_wait`, membalas, lalu menunggu lagi.
+
+### Penyedia agen eksternal
+
+**Apa itu:** fondasi untuk mengarahkan permintaan yang biasanya butuh model —
+vision, pembuatan/edit gambar, video, dan audio, transkripsi, text-to-speech,
+ringkasan memori, dan mini-app berbasis AI — ke agen eksternal melalui kotak
+masuk yang sama. **Status:** fondasi kotak masuk dan jenis permintaannya sudah
+ada; pengalihan otomatis seluruh fitur model masih dalam pengembangan.
+**Cara pakai:** permintaan masuk sebagai entri berjenis tertentu dan dijawab
+agen melalui `direct_reply`.
+
+### Browser bawaan
+
+**Apa itu:** browser kelas desktop di dalam aplikasi yang dapat membaca situs,
+tetap masuk ke akun, mengunduh, dan mengunggah. **Gunanya:** riset web dan
+tugas situs web di latar belakang. **Cara pakai:** beri perintah riset atau
+tugas web kepada agen.
+
+### Sandbox dan file
+
+**Apa itu:** lingkungan per percakapan yang menjalankan Python, Node, dan shell
+di ponsel, beserta akses file perangkat. **Gunanya:** mengolah data, membuat
+grafik dan dokumen, dan menjalankan kode tanpa komputer lain. **Cara pakai:**
+minta agen mengerjakan file atau perhitungan tertentu.
+
+### Mini-app
+
+**Apa itu:** alat kecil yang dibuat di chat, masing-masing dengan data dan
+layarnya sendiri. **Gunanya:** pencatat, kalkulator khusus, dan alat bantu
+pribadi tanpa memasang aplikasi baru. **Cara pakai:** minta agen membuatkan
+alat yang dibutuhkan.
+
+### Koneksi remote
+
+**Apa itu:** alamat MCP HTTPS dengan token akses per klien, sehingga agen dapat
+terhubung dari mana pun; tersedia juga koneksi lokal melalui USB dan jaringan
+lokal/VPN pribadi. **Gunanya:** kendali ponsel tidak terikat satu jaringan.
+**Cara pakai:** aktifkan koneksi di halaman Hubungkan AI dan berikan alamatnya
+ke agen; token dimasukkan melalui penyimpanan kredensial aman, jangan pernah
+ditempel di chat atau log.
+
+### Keamanan dan konfirmasi di ponsel
+
+**Apa itu:** Direct Control mati secara default; akses MCP dilindungi token;
+daftar aplikasi terlarang dihormati; kolom kata sandi ditolak untuk
+pengetikan. **Gunanya:** kendali hanya berjalan atas izin pengguna.
+**Cara pakai:** langkah berisiko seperti pembayaran, SMS, panggilan, dan
+uninstall tidak dapat disetujui melalui MCP — persetujuan selalu di ponsel.
+
+### Fitur agen di dalam aplikasi (opsional)
+
+**Apa itu:** selain Direct Control, aplikasi tetap menyediakan mode agen
+internal dengan provider model yang dapat dikonfigurasi pengguna, termasuk
+chat, kontrol ponsel, web, file, data ponsel, dan otomasi terjadwal.
+**Gunanya:** pilihan bagi yang ingin agen berjalan sepenuhnya di aplikasi.
+**Cara pakai:** konfigurasikan provider model di Pengaturan; Direct Control dan
+Direct Chat tidak membutuhkannya.
 
 ## Direct Control: Kendali Penuh lewat MCP
 
@@ -66,7 +189,7 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
 | Dari | Caranya |
 | --- | --- |
 | **Direct Chat di aplikasi** | Ketik perintah di halaman chat; agen membacanya dari kotak masuk (`direct_inbox`), menunggu pesan baru secara seketika dengan `direct_wait` (long-poll, bukan polling berkala), dan membalas dengan `direct_reply` di percakapan yang sama — tanpa provider model |
-| **Agen AI eksternal** | Aktifkan koneksi remote, lalu hubungkan agen Anda ke alamat MCP `https://…ts.net/mcp` dengan token akses; agen kemudian dapat membuka sesi dan mengendalikan ponsel dari mana pun |
+| **Agen AI eksternal** | Aktifkan koneksi remote, lalu hubungkan agen Anda ke alamat MCP HTTPS yang ditampilkan aplikasi dengan token akses; agen kemudian dapat membuka sesi dan mengendalikan ponsel dari mana pun |
 | **Permintaan model** | Vision, pembuatan/edit media, transkripsi, text-to-speech, ringkasan memori, dan mini-app berbasis AI diarahkan ke agen eksternal melalui kotak masuk yang sama (fondasi External Agent Provider (penyedia agen eksternal)), dengan agen sebagai mesin generasinya |
 
 ## Mulai dalam Tiga Langkah
@@ -84,11 +207,11 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
 
 3. **Hubungkan agen Anda**: di halaman **Hubungkan AI**, nyalakan sakelar
   **Direct Control**, aktifkan koneksi remote (Tailscale) sampai alamat
-  `https://…ts.net/mcp` muncul, lalu berikan alamat itu ke agen Anda dan masukkan
+  alamat MCP HTTPS muncul, lalu berikan alamat itu ke agen Anda dan masukkan
   token akses melalui penyimpanan kredensial aman agen tersebut. **Jangan pernah
   menempel token di chat, repo, atau log.**
 
-Lalu coba katakan di Direct Chat: "hallo" — balasan agen Anda muncul di percakapan
+Lalu coba kirim pesan apa pun di Direct Chat — balasan agen Anda muncul di percakapan
 yang sama. Atau minta agen membuka aplikasi di latar belakang sementara Anda tetap
 memakai layar utama.
 
