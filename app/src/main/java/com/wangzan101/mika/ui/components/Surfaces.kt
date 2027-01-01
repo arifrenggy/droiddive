@@ -80,7 +80,7 @@ fun PageBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.
     val c = MikaTheme.colors
     // 顶部的环境光:纯黑白的极淡辉光,给纯色底一点明暗层次;无壁纸时画在纯色底上,
     // 有壁纸时壁纸盖在光斑上,不影响壁纸观感。
-    val glow = if (c.isDark) Color(0xFF1F1F26) else Color(0xFFE6E6EC)
+    val glow = Color.Transparent
     // 有没有图都是同一个结构:图是异步读的,换结构会让里面的页面整个重建、丢掉状态。
     // 背景单独一层画在内容下面,并记成玻璃的模糊源:卡片/顶栏就近糊它,后面滚过的内容照旧走各自的 hazeSource。
     // 同一层也记进 glassBackdrop,hero 面用它做真折射。
@@ -135,20 +135,8 @@ fun Modifier.pageBackground(color: Color, fade: Brush? = null): Modifier = compo
 }
 
 /** 卡片的底:有玻璃源且非简约列表时是磨砂玻璃,否则白底 + 黑 5% 描边 + 极淡阴影(深色下只有描边)。 */
-fun Modifier.cardSurface(colors: MikaColors, shape: Shape = MikaShapes.Card): Modifier = composed {
-    val haze = LocalGlassHaze.current
-    if (haze != null && !LocalPlainList.current) {
-        (if (colors.cardShadow.alpha > 0f) {
-            Modifier.shadow(6.dp, shape, clip = false, ambientColor = colors.cardShadow.copy(alpha = 0.45f), spotColor = colors.cardShadow.copy(alpha = 0.16f))
-        } else Modifier)
-            .glassSurface(haze, colors, GlassPanelMaterial, shape)
-    } else {
-        this
-            .shadow(6.dp, shape, clip = false, ambientColor = colors.cardShadow.copy(alpha = 0.45f), spotColor = colors.cardShadow.copy(alpha = 0.16f))
-            .background(colors.surface, shape)
-            .border(0.5.dp, colors.edge, shape)
-    }
-}
+fun Modifier.cardSurface(colors: MikaColors, shape: Shape = MikaShapes.Card): Modifier =
+    this.background(colors.surface, shape).border(1.dp, colors.edge, shape)
 
 /** 悬浮元素的阴影(输入栏、浮在内容上的按钮)。 */
 fun Modifier.floatShadow(colors: MikaColors, shape: Shape): Modifier =
@@ -427,7 +415,7 @@ fun GlassSurface(
 val LocalPlainList = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** 简约列表里分组卡片的圆角。 */
-val PlainCardShape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+val PlainCardShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
 
 /** 设置、AI 电话这类列表页:换成简约列表的配色和样式。 */
 @Composable

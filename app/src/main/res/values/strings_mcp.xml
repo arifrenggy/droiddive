@@ -13,7 +13,7 @@
     <string name="mcp_network_title">Connect through Wi-Fi</string>
     <string name="direct_control_title">Direct Control</string>
     <string name="direct_chat_mode">Direct Chat · DroidDive</string>
-    <string name="direct_control_sub">Let a connected AI (Muse) drive the phone directly (direct_*/phone_* tools, background or main screen) and answer Direct Chat, without an internal model. Risky steps still need confirmation on this phone.</string>
+    <string name="direct_control_sub">Let a connected AI drive the phone directly (direct_*/phone_* tools, background or main screen) and answer Direct Chat, without an internal model. Risky steps still need confirmation on this phone.</string>
     <string name="mcp_port_title">Listening port</string>
     <string name="mcp_port_dialog_sub">Change it when the default port is taken by another service on this phone. Applies immediately; the computer reconnects on the new port.</string>
     <string name="mcp_port_default">Default (%1$d)</string>

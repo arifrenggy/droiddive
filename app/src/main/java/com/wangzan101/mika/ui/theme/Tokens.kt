@@ -15,7 +15,7 @@ object MikaType {
     /** 大标题:空状态、欢迎页。 */
     val LargeTitle = TextStyle(fontSize = 28.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold)
     /** 页面标题:顶栏。 */
-    val Title = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val Title = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
     /** 正文、行标题。 */
     val Body = TextStyle(fontSize = 15.5.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
     /** 卡片标题等需要强调的正文。 */
@@ -23,7 +23,7 @@ object MikaType {
     /** 说明文字。 */
     val Caption = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal)
     /** 分组小标题。 */
-    val Label = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+    val Label = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
     /** 提示、页脚。 */
     val Hint = TextStyle(fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Normal)
     /** 行尾的值。 */
@@ -66,16 +66,16 @@ object MikaRadius {
     /** 极小:徽标、圆点。 */
     val Micro = 4.dp
     val BubbleTail = 6.dp
-    val Tile = 9.dp
+    val Tile = 6.dp
     /** 小卡片、图片、芯片。 */
-    val Chip = 12.dp
-    val Button = 14.dp
-    val Card = 16.dp
-    val Bubble = 20.dp
+    val Chip = 6.dp
+    val Button = 8.dp
+    val Card = 10.dp
+    val Bubble = 12.dp
     /** 聊天里用户、回答气泡的圆角。 */
-    val ChatBubble = 16.dp
+    val ChatBubble = 10.dp
     /** 大卡片、对话框、底部弹窗。 */
-    val Sheet = 24.dp
+    val Sheet = 16.dp
 }
 
 /** 常用形状;顶层常量,重组时不新建。 */
