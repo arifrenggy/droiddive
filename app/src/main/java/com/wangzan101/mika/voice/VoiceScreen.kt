@@ -70,6 +70,7 @@ fun VoiceScreen(onBack: () -> Unit) {
     var keyText by remember { mutableStateOf("") }
     var modelText by remember { mutableStateOf(settings.model) }
     var voiceText by remember { mutableStateOf(settings.voice) }
+    var endpointText by remember { mutableStateOf(settings.endpoint) }
     var hasKey by remember { mutableStateOf(settings.hasKey()) }
     var listening by remember { mutableStateOf(false) }
     var heard by remember { mutableStateOf("") }
@@ -153,11 +154,11 @@ fun VoiceScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.width(8.dp))
                     if (voiceMode == "openai") {
-                        Button(onClick = {}) { Text("OpenAI Realtime") }
+                        Button(onClick = {}) { Text("Realtime (OpenAI/sendiri)") }
                     } else {
                         OutlinedButton(onClick = {
                             voiceMode = "openai"; modePrefs.edit().putString("mode", "openai").apply(); ExternalVoiceSession.stop()
-                        }) { Text("OpenAI Realtime") }
+                        }) { Text("Realtime (OpenAI/sendiri)") }
                     }
                 }
             }
@@ -213,13 +214,13 @@ fun VoiceScreen(onBack: () -> Unit) {
         }
         }
         if (voiceMode == "openai") {
-        GroupLabel("Sesi suara live (OpenAI)")
+        GroupLabel("Sesi suara live Realtime (OpenAI / server sendiri)")
         GroupCard {
             Column(Modifier.padding(16.dp)) {
                 Text(
                     when (liveState) {
                         LiveVoiceState.Idle -> "Sesi live mati. Mikrofon hanya aktif saat sesi berjalan."
-                        LiveVoiceState.Connecting -> "Menyambung ke OpenAI…"
+                        LiveVoiceState.Connecting -> if (settings.isCustomEndpoint()) "Menyambung ke server Realtime sendiri…" else "Menyambung ke OpenAI…"
                         LiveVoiceState.Listening -> "● Mikrofon aktif — mendengarkan"
                         LiveVoiceState.Speaking -> "● Mikrofon aktif — asisten bicara (sela untuk memotong)"
                         LiveVoiceState.Working -> "● Mikrofon aktif — mengerjakan di HP"
@@ -236,7 +237,17 @@ fun VoiceScreen(onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    keyText, { keyText = it }, label = { Text(if (hasKey) "Kunci API OpenAI (sudah tersimpan, isi untuk ganti)" else "Kunci API OpenAI") },
+                    endpointText, { endpointText = it },
+                    label = { Text("Endpoint Realtime sendiri (kosong = OpenAI resmi)") }, singleLine = true,
+                )
+                Text(
+                    "Contoh server sendiri: ws://192.168.1.10:8765/v1/realtime (speech-to-speech serve di komputer " +
+                        "Anda, model: local). Server itu berat — Mac 16 GB / NVIDIA 24 GB, CPU lambat — dan tidak " +
+                        "jalan di HP; HP hanya menyambung ke sana. Kunci di bawah opsional untuk server sendiri.",
+                    style = MikaType.Hint, color = MikaTheme.colors.ink2,
+                )
+                OutlinedTextField(
+                    keyText, { keyText = it }, label = { Text(if (hasKey) "Kunci API (sudah tersimpan, isi untuk ganti; opsional untuk server sendiri)" else "Kunci API OpenAI (opsional untuk server sendiri)") },
                     visualTransformation = PasswordVisualTransformation(), singleLine = true,
                 )
                 OutlinedTextField(modelText, { modelText = it }, label = { Text("Model Realtime") }, singleLine = true)
@@ -244,8 +255,8 @@ fun VoiceScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {
                     if (keyText.isNotBlank()) { settings.setApiKey(keyText); keyText = ""; hasKey = settings.hasKey() }
-                    settings.model = modelText; settings.voice = voiceText
-                }) { Text("Simpan penghubung OpenAI") }
+                    settings.model = modelText; settings.voice = voiceText; settings.endpoint = endpointText
+                }) { Text("Simpan penghubung Realtime") }
             }
         }
         }

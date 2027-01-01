@@ -36,7 +36,10 @@ import java.util.concurrent.TimeUnit
 enum class LiveVoiceState { Idle, Connecting, Listening, Speaking, Working, Error }
 
 /**
- * Live two-way voice session with OpenAI Realtime over WebSocket.
+ * Live two-way voice session over the OpenAI Realtime protocol (WebSocket):
+ * official OpenAI, or a custom endpoint the user runs themselves such as
+ * huggingface/speech-to-speech (open models, no paid key; the server is heavy
+ * and runs on their own computer, never on the phone).
  * Mic PCM16 24 kHz streams only while the session is active (clear indicator in UI);
  * server VAD detects speech, barge-in cancels playback/response. The model may call
  * the same phone_* Direct Control tools an external MCP agent uses, through the same
@@ -69,16 +72,24 @@ class RealtimeVoiceSession(
 
     fun start() {
         if (active) return
+        val url = settings.resolvedUrl()
+        if (url == null) {
+            _error.value = "Endpoint Realtime harus diawali ws:// atau wss://"
+            _state.value = LiveVoiceState.Error
+            return
+        }
         val key = settings.apiKey()
-        if (key.isNullOrBlank()) { _error.value = "Kunci API OpenAI belum diisi"; _state.value = LiveVoiceState.Error; return }
+        // Official OpenAI needs a key; a self-hosted Realtime server may not.
+        if (!settings.isCustomEndpoint() && key.isNullOrBlank()) {
+            _error.value = "Kunci API OpenAI belum diisi"; _state.value = LiveVoiceState.Error; return
+        }
         active = true
         _error.value = null
         _state.value = LiveVoiceState.Connecting
         current = VoiceSessionRecord()
-        val url = "wss://api.openai.com/v1/realtime?model=${settings.model}"
-        val req = Request.Builder().url(url)
-            .header("Authorization", "Bearer $key")
-            .build()
+        val req = Request.Builder().url(url).apply {
+            if (!key.isNullOrBlank()) header("Authorization", "Bearer $key")
+        }.build()
         ws = http.newWebSocket(req, listener)
     }
 
@@ -112,6 +123,32 @@ class RealtimeVoiceSession(
             }
         }
         val mem = memory.contextText()
+        if (settings.isCustomEndpoint()) {
+            // Self-hosted Realtime servers (e.g. speech-to-speech) implement the
+            // core event subset, not full OpenAI equivalence: send only the
+            // fields they document, plus the same phone_* tools.
+            return buildJsonObject {
+                put("type", "session.update")
+                put("session", buildJsonObject {
+                    put("type", "realtime")
+                    put("instructions",
+                        "Kamu asisten suara DroidDive. Bicara Bahasa Indonesia, singkat dan jelas. " +
+                        "Kamu bisa mengendalikan HP pengguna lewat tool phone_*: amati dulu (phone_observe), " +
+                        "bertindak, lalu verifikasi. Langkah berisiko akan ditolak gerbang keamanan; jelaskan ke pengguna. " +
+                        if (mem.isNotBlank()) "Memori pengguna:\n$mem" else "")
+                    put("audio", buildJsonObject {
+                        put("input", buildJsonObject {
+                            put("turn_detection", buildJsonObject {
+                                put("type", "server_vad")
+                                put("interrupt_response", true)
+                            })
+                        })
+                    })
+                    put("tools", kotlinx.serialization.json.JsonArray(tools))
+                    put("tool_choice", "auto")
+                })
+            }
+        }
         return buildJsonObject {
             put("type", "session.update")
             put("session", buildJsonObject {
@@ -209,15 +246,15 @@ class RealtimeVoiceSession(
                     send(buildJsonObject { put("type", "response.cancel") })
                     _state.value = LiveVoiceState.Listening
                 }
-                "response.output_audio.delta" -> {
+                "response.output_audio.delta", "response.audio.delta" -> {
                     _state.value = LiveVoiceState.Speaking
                     ev["delta"]?.jsonPrimitive?.contentOrNull?.let { b64 ->
                         runCatching { val pcm = Base64.decode(b64, Base64.NO_WRAP); track?.write(pcm, 0, pcm.size) }
                     }
                 }
-                "response.output_audio_transcript.delta" ->
+                "response.output_audio_transcript.delta", "response.audio_transcript.delta" ->
                     _partial.value += ev["delta"]?.jsonPrimitive?.contentOrNull ?: ""
-                "response.output_audio_transcript.done" -> {
+                "response.output_audio_transcript.done", "response.audio_transcript.done" -> {
                     val t = ev["transcript"]?.jsonPrimitive?.contentOrNull ?: _partial.value
                     if (t.isNotBlank()) current?.turns?.add(VoiceTurn("assistant", t, System.currentTimeMillis()))
                     _partial.value = ""

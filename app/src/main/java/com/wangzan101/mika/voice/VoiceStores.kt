@@ -13,9 +13,13 @@ import java.io.File
 import java.util.UUID
 
 /**
- * OpenAI connector settings for the live voice session. The API key is stored
- * encrypted with an Android Keystore key; it is entered by the user in the app
- * and never travels over MCP/chat.
+ * Realtime voice connector settings: official OpenAI, or a custom
+ * OpenAI-Realtime-compatible endpoint the user runs themselves (for example
+ * huggingface/speech-to-speech `serve`, which speaks the Realtime protocol
+ * over WebSocket). The API key is stored encrypted with an Android Keystore
+ * key; it is entered by the user in the app and never travels over MCP/chat.
+ * With a custom endpoint the key is optional (that server does no auth of its
+ * own; a gateway in front of it may still require one).
  */
 class OpenAiVoiceSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("openai-voice", Context.MODE_PRIVATE)
@@ -27,6 +31,20 @@ class OpenAiVoiceSettings(context: Context) {
     var voice: String
         get() = prefs.getString("voice", DEFAULT_VOICE) ?: DEFAULT_VOICE
         set(v) { prefs.edit().putString("voice", v.trim().ifEmpty { DEFAULT_VOICE }).apply() }
+    /** Custom Realtime WebSocket endpoint (ws:// or wss://); empty = official OpenAI. */
+    var endpoint: String
+        get() = prefs.getString("endpoint", "") ?: ""
+        set(v) { prefs.edit().putString("endpoint", v.trim()).apply() }
+    fun isCustomEndpoint(): Boolean = endpoint.isNotBlank()
+    /** WebSocket URL to connect to, or null when a custom endpoint is not ws/wss. */
+    fun resolvedUrl(): String? {
+        val custom = endpoint.trim()
+        if (custom.isEmpty()) return "wss://api.openai.com/v1/realtime?model=$model"
+        if (!custom.startsWith("ws://") && !custom.startsWith("wss://")) return null
+        if (custom.contains("model=") || model.isBlank()) return custom
+        val sep = if (custom.contains("?")) "&" else "?"
+        return "$custom${sep}model=$model"
+    }
 
     fun hasKey(): Boolean = !prefs.getString("key", null).isNullOrEmpty()
     fun apiKey(): String? = prefs.getString("key", null)?.let {

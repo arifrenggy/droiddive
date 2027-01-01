@@ -13,6 +13,7 @@ Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Ve
 3. **Sesi suara dua arah** — di halaman **Suara** pilih lawan bicara:
    - **Agen eksternal** (tanpa kunci OpenAI) — agen AI yang sudah terhubung lewat MCP menjadi lawan bicara Anda. Ponsel mendengarkan per giliran (Bahasa Indonesia), transkrip masuk antrean sesi, agen mengambilnya dengan `direct_voice_wait` dan menjawab dengan `direct_voice_reply`; jawaban teks itu diucapkan ponsel lewat TTS Android. Ini mode otomatis untuk pertanyaan dan percakapan biasa, bukan hanya perintah kontrol HP: selama sesi aktif agen wajib menjaga loop `direct_voice_wait` → `direct_voice_reply` dan menjawab tiap giliran tanpa menunggu disuruh mengecek. Bila giliran memang butuh aksi di HP, agen memakai Direct Control seperti biasa di tengah sesi, lalu mengucapkan hasilnya. Status sesi dan indikator mikrofon terlihat jelas, dan tombol **Sela** menghentikan ucapan agen (barge-in) untuk langsung bicara lagi.
    - **OpenAI Realtime** — bicara dua arah secara live dengan model OpenAI Realtime memakai kunci API Anda sendiri (tersimpan terenkripsi di ponsel). Model dapat memanggil tool `phone_*` yang sama seperti agen eksternal, melalui gerbang keamanan yang sama. Anda bisa menyela kapan pun (barge-in).
+   - **Server Realtime sendiri** — sesi Realtime yang sama bisa diarahkan ke endpoint kustom `ws://`/`wss://` milik Anda (kunci opsional), misalnya [huggingface/speech-to-speech](https://github.com/huggingface/speech-to-speech) (`speech-to-speech serve`, pipeline model terbuka VAD → STT → LLM → TTS yang berbicara protokol OpenAI Realtime), sehingga tidak perlu kunci berbayar. Jujur saja: server itu berat — patokan resminya Mac Apple Silicon 16 GB memori atau NVIDIA 24 GB VRAM, di CPU balasannya lambat — dan tidak jalan di HP; ponsel hanya menyambung ke komputer Anda (mis. `ws://192.168.1.10:8765/v1/realtime`, model `local`). Server tersebut juga tidak punya autentikasi sendiri, jadi jangan buka ke internet tanpa gateway/pengaman di depannya.
 
    Transkrip kedua mode tersimpan sebagai session suara lokal, dan catatan memori yang Anda kelola ikut menjadi konteks sesi berikutnya. Catatan jujur: mode agen eksternal berbasis giliran transkrip + TTS, bukan streaming audio penuh seperti OpenAI Realtime, jadi ada jeda wajar tiap giliran dan agen harus menjaga loop-nya tetap jalan; pengenalan suara Android di sebagian HP membutuhkan layanan Google/koneksi online.
 
@@ -40,7 +41,7 @@ Yang sengaja **tidak** ada: area chat, Direct Chat, agen internal, sandbox/proot
 
 1. Install APK arm64, selesaikan phone control (wireless debugging) dan Accessibility.
 2. Nyalakan **Direct Control**, buka **Connect AI**, salin alamat MCP + token ke agen Anda.
-3. Untuk sesi suara: buka **Suara**, pilih **Agen eksternal** lalu **Mulai sesi agen eksternal** (agen Anda yang terhubung MCP akan menjawab otomatis), atau pilih **OpenAI Realtime**, isi kunci API OpenAI, model, dan suara, lalu **Mulai sesi live**.
+3. Untuk sesi suara: buka **Suara**, pilih **Agen eksternal** lalu **Mulai sesi agen eksternal** (agen Anda yang terhubung MCP akan menjawab otomatis), atau pilih **Realtime (OpenAI/sendiri)**: untuk OpenAI resmi isi kunci API, model, dan suara; untuk server sendiri isi endpoint `ws://…/v1/realtime` (kunci opsional); lalu **Mulai sesi live**.
 
 ## Terima kasih
 
@@ -49,6 +50,7 @@ DroidDive berdiri di atas karya open source berikut:
 - [Mika](https://github.com/wangzan101/Mika) (Apache-2.0) — fondasi kontrol ponsel, layar virtual, dan MCP.
 - [Muse Reflex](https://github.com/Rafiul0008/muse-reflex) (MIT) — inspirasi mode layar utama.
 - [Freefall](https://github.com/colonelpanic8/freefall) (MIT) — inspirasi fitur overlay Android.
+- [speech-to-speech](https://github.com/huggingface/speech-to-speech) (Apache-2.0) — pola server Realtime model terbuka yang bisa ditunjuk endpoint kustom sesi suara.
 
 ## Lisensi
 
