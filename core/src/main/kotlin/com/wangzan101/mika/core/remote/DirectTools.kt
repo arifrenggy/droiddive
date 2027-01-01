@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * DroidDive Direct Control: an external agent (Muse) drives the phone
+ * DroidDive Direct Control: an external agent drives the phone
  * directly through MCP, with no internal model in the loop. The internal phone tools are
  * bridged with their original names, descriptions and JSON Schemas, and executed through
  * the same dispatcher/executor a Mika task uses, so safety gates, pacing and the
@@ -53,7 +53,7 @@ interface DirectPort {
     suspend fun callTool(name: String, args: JsonObject): DirectResult
 
     /**
-     * Direct Chat / Muse provider inbox: requests the user (or an app feature that
+     * Direct Chat / external-agent provider inbox: requests the user (or an app feature that
      * would normally call a model) left for the external agent. [args] may carry
      * "limit" and "kind". Reading does not consume; answering does.
      */
@@ -69,6 +69,12 @@ interface DirectPort {
      * the user sends a Direct Chat message instead of polling on a timer.
      */
     suspend fun waitInbox(args: JsonObject): JsonObject
+
+    /** Register an HTTPS webhook that receives new inbox entries as JSON POSTs. */
+    suspend fun webhookSet(args: JsonObject): JsonObject
+
+    /** Remove the registered webhook, if any. */
+    suspend fun webhookClear(): JsonObject
 }
 
 class DirectTools(private val port: DirectPort) {
@@ -86,6 +92,8 @@ class DirectTools(private val port: DirectPort) {
         INBOX -> DirectResult(port.inbox(args))
         REPLY -> DirectResult(port.reply(args))
         WAIT -> DirectResult(port.waitInbox(args))
+        WEBHOOK_SET -> DirectResult(port.webhookSet(args))
+        WEBHOOK_CLEAR -> DirectResult(port.webhookClear())
         in ALLOWLIST -> port.callTool(name, args)
         else -> throw RemoteToolError("Unknown tool: $name")
     }
@@ -153,6 +161,8 @@ class DirectTools(private val port: DirectPort) {
         const val INBOX = "direct_inbox"
         const val REPLY = "direct_reply"
         const val WAIT = "direct_wait"
+        const val WEBHOOK_SET = "direct_webhook_set"
+        const val WEBHOOK_CLEAR = "direct_webhook_clear"
         const val MAX_BATCH_STEPS = 30
 
         /** Phase-2 allowlist: core phone control on the background display. */
@@ -235,7 +245,7 @@ class DirectTools(private val port: DirectPort) {
             ),
             RemoteTool(
                 INBOX,
-                "Read pending Direct Chat / Muse provider requests: messages the user typed in the app chat " +
+                "Read pending Direct Chat / external-agent provider requests: messages the user typed in the app chat " +
                     "(kind=chat) and structured model requests from app features (kind=vision, media, agent, " +
                     "transcribe, tts, summary, miniapp) that the external agent answers instead of an internal " +
                     "model. Reading does not consume them; direct_reply answers one.",
@@ -247,15 +257,35 @@ class DirectTools(private val port: DirectPort) {
             ),
             RemoteTool(
                 WAIT,
-                "Wait for a pending Direct Chat / Muse provider request without polling: holds the call " +
+                "Wait for a pending Direct Chat / external-agent provider request without polling: holds the call " +
                     "until one arrives or wait_seconds (default 25, max 55) elapses, then returns the same " +
                     "shape as direct_inbox plus timed_out and waited_ms. A watcher should call this in a " +
-                    "loop and answer with direct_reply as soon as entries appear.",
+                    "loop for as long as you are connected and answer with direct_reply as soon as entries " +
+                    "appear, so Direct Chat replies are automatic with no polling delay. Alternatively " +
+                    "register direct_webhook_set and let the phone push each new message to you.",
                 schema(buildJsonObject {
                     put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 55) })
                     put("limit", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 50) })
                     put("kind", buildJsonObject { put("type", "string") })
                 }), true,
+            ),
+            RemoteTool(
+                WEBHOOK_SET,
+                "Register your HTTPS endpoint for automatic Direct Chat replies: every new message is " +
+                    "POSTed there as JSON {event,id,kind,text,conversation_id,created_at} the moment it " +
+                    "arrives, so you can answer with direct_reply without polling or holding a " +
+                    "direct_wait loop. Optional secret signs the body: header X-DroidDive-Signature " +
+                    "sha256=<HMAC-SHA256 hex>. HTTPS only, public hosts only, redirects not followed, " +
+                    "limited retry. Replaces any previous webhook; direct_status shows the current one.",
+                schema(buildJsonObject {
+                    put("url", buildJsonObject { put("type", "string") })
+                    put("secret", buildJsonObject { put("type", "string") })
+                }, listOf("url")), false,
+            ),
+            RemoteTool(
+                WEBHOOK_CLEAR,
+                "Remove the registered Direct Chat webhook. Messages then wait for direct_wait/direct_inbox.",
+                emptySchema, false,
             ),
             RemoteTool(
                 REPLY,

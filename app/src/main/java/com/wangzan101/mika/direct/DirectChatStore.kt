@@ -10,12 +10,12 @@ import java.io.File
 import java.util.UUID
 
 /**
- * DroidDive Direct Chat / Muse provider inbox (fork addition).
+ * DroidDive Direct Chat / external-agent provider inbox (fork addition).
  *
  * Requests that would normally go to an internal model land here instead: chat
  * messages the user types in the app (kind=chat) and structured model requests
  * from app features (kind=vision, media, agent, transcribe, tts, summary,
- * miniapp). The external agent (Muse) reads them over MCP with direct_inbox
+ * miniapp). The external agent reads them over MCP with direct_inbox
  * and answers with direct_reply; no provider or API key is involved.
  *
  * Persisted as one JSON file so a pending message survives an app restart.
@@ -73,6 +73,7 @@ class DirectChatStore private constructor(private val file: File) {
             _entries.value = next
             save(next)
         }
+        file.parentFile?.let { DirectWebhook.notify(it, entry) }
         return entry
     }
 

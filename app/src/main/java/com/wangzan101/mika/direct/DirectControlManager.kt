@@ -102,6 +102,10 @@ class DirectControlManager(
         put("ok", true)
         put("direct_control_enabled", enabled)
         put("session_open", session != null)
+        val webhook = DirectWebhook.config(java.io.File(app.filesDir, "direct-chat"))
+        put("webhook_registered", webhook != null)
+        webhook?.let { put("webhook_url", it.url) }
+        put("agent_online", DirectWebhook.agentOnline.value)
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)
@@ -354,6 +358,8 @@ class DirectControlManager(
         // Long-poll: wake the watcher the moment a request lands instead of
         // making it poll on a timer. Short sleeps keep this simple and cheap;
         // the store is in-memory.
+        DirectWebhook.waitingStarted()
+        try {
         while (true) {
             if (app.directInbox.pending(kind, false, 1).isNotEmpty()) {
                 return inboxJson(args, timedOut = false, waitedMs = System.currentTimeMillis() - started)
@@ -364,6 +370,27 @@ class DirectControlManager(
             }
             delay(minOf(250L, remaining))
         }
+        } finally { DirectWebhook.waitingEnded() }
+    }
+
+    override suspend fun webhookSet(args: JsonObject): JsonObject {
+        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
+        val url = (args["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+            ?: throw RemoteToolError("direct_webhook_set needs an https url.")
+        val secret = (args["secret"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        val dir = java.io.File(app.filesDir, "direct-chat")
+        DirectWebhook.register(dir, url, secret)?.let { throw RemoteToolError(it) }
+        return buildJsonObject {
+            put("ok", true); put("webhook_registered", true); put("webhook_url", url.trim())
+            put("signed", !secret.isNullOrBlank())
+            put("note", "New Direct Chat messages will be POSTed to this endpoint; answer with direct_reply.")
+        }
+    }
+
+    override suspend fun webhookClear(): JsonObject {
+        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
+        DirectWebhook.clear(java.io.File(app.filesDir, "direct-chat"))
+        return buildJsonObject { put("ok", true); put("webhook_registered", false) }
     }
 
     private fun inboxJson(args: JsonObject, timedOut: Boolean, waitedMs: Long): JsonObject {
