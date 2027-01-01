@@ -85,7 +85,7 @@ class MikaColors(
             bg = page, surface = surface, fill = fill, ink = ink, ink2 = ink2, ink3 = ink3, inkSoft = inkSoft, hair = hair, edge = edge,
             accent = accent, accentSoft = accentSoft, onAccent = onAccent,
             ok = ok, okSoft = okSoft, warn = warn, warnSolid = warnSolid, warnSoft = warnSoft, bad = bad, badSoft = badSoft,
-            neutralSoft = neutralSoft, answer = if (isDark) Color(0xFF1C1C1F) else Color(0xFFF4F5F7), greySoft = greySoft,
+            neutralSoft = neutralSoft, answer = if (isDark) Color(0xFF111111) else Color(0xFFF2F2F2), greySoft = greySoft,
             glass = if (isDark) glass else Color(0xF5FFFFFF), glassEdge = glassEdge,
             cardShadow = cardShadow, floatShadow = floatShadow, thumb = thumb, series = series, seriesOther = seriesOther,
             grid = grid, isDark = isDark,
@@ -97,8 +97,8 @@ class MikaColors(
      * 深色下页面纯黑,分组深灰。
      */
     fun forPlainList(): MikaColors = MikaColors(
-        bg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F4),
-        surface = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF),
+        bg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F2),
+        surface = if (isDark) Color(0xFF111111) else Color(0xFFFFFFFF),
         fill = fill, ink = ink, ink2 = ink2, ink3 = ink3, inkSoft = inkSoft, hair = hair,
         edge = Color.Transparent,
         accent = accent, accentSoft = accentSoft, onAccent = onAccent,
@@ -114,17 +114,17 @@ class MikaColors(
 }
 
 val LightColors = MikaColors(
-    bg = Color(0xFFF7F7F8),
+    bg = Color(0xFFFFFFFF),
     surface = Color(0xFFFFFFFF),
     fill = Color(0x0A000000),
-    ink = Color(0xFF1C1C1E),
+    ink = Color(0xFF000000),
     ink2 = Color(0xFF5F6068),
     ink3 = Color(0xFF9A9BA3),
     inkSoft = Color(0xFF4A4A50),
     hair = Color(0x12000000),
     edge = Color(0x0D000000),
-    accent = Color(0xFF0A7CFF),
-    accentSoft = Color(0x1A0A7CFF),
+    accent = Color(0xFF000000),
+    accentSoft = Color(0x1A000000),
     onAccent = Color(0xFFFFFFFF),
     ok = Color(0xFF1F9D55),
     okSoft = Color(0x1F1F9D55),
@@ -141,25 +141,25 @@ val LightColors = MikaColors(
     cardShadow = Color(0xFF000000),
     floatShadow = Color(0xFF000000),
     thumb = Color(0xFFFFFFFF),
-    series = listOf(Color(0xFF2A78D6), Color(0xFFEB6834), Color(0xFF1BAF7A)),
+    series = listOf(Color(0xFF000000), Color(0xFF6E6E6E), Color(0xFFB8B8B8)),
     seriesOther = Color(0xFFB4B5BC),
     grid = Color(0x0F000000),
     isDark = false,
 )
 
 val DarkColors = MikaColors(
-    bg = Color(0xFF0E0E10),
-    surface = Color(0xFF1A1A1D),
+    bg = Color(0xFF000000),
+    surface = Color(0xFF111111),
     fill = Color(0x0FFFFFFF),
-    ink = Color(0xFFF2F2F4),
+    ink = Color(0xFFFFFFFF),
     ink2 = Color(0xFFA4A5AD),
     ink3 = Color(0xFF6C6D75),
     inkSoft = Color(0xFFC6C6CD),
     hair = Color(0x14FFFFFF),
     edge = Color(0x0FFFFFFF),
-    accent = Color(0xFF3D97FF),
-    accentSoft = Color(0x293D97FF),
-    onAccent = Color(0xFFFFFFFF),
+    accent = Color(0xFFFFFFFF),
+    accentSoft = Color(0x29FFFFFF),
+    onAccent = Color(0xFF000000),
     ok = Color(0xFF3CCF7A),
     okSoft = Color(0x243CCF7A),
     warn = Color(0xFFFFB340),
@@ -175,7 +175,7 @@ val DarkColors = MikaColors(
     cardShadow = Color.Transparent,
     floatShadow = Color(0xFF000000),
     thumb = Color(0xFFFFFFFF),
-    series = listOf(Color(0xFF3987E5), Color(0xFFD95926), Color(0xFF199E70)),
+    series = listOf(Color(0xFFFFFFFF), Color(0xFF9A9A9A), Color(0xFF555555)),
     seriesOther = Color(0xFF5A5B62),
     grid = Color(0x12FFFFFF),
     isDark = true,
@@ -200,7 +200,7 @@ fun accentTone(accent: ThemeAccent, dark: Boolean): Pair<Color, Color> = when (a
     ThemeAccent.Pink -> Color(if (dark) 0xFFFF4F80 else 0xFFE0306A) to Color.White
     ThemeAccent.Teal -> Color(if (dark) 0xFF1E9E97 else 0xFF0A8F8A) to Color.White
     // 深色下的石墨是浅灰,上面配深色字
-    ThemeAccent.Graphite -> if (dark) Color(0xFFE5E5EA) to Color(0xFF1C1C1E) else Color(0xFF3A3A3C) to Color.White
+    ThemeAccent.Graphite -> if (dark) Color(0xFFE5E5EA) to Color(0xFF111111) else Color(0xFF3A3A3C) to Color.White
 }
 
 /** 没有包在 [MikaTheme] 里时(比如界面测试)按浅色。 */

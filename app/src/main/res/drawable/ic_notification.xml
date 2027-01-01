@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 通知小图标:Mika 标志;状态栏只显示形状,颜色由系统决定。由 tools/brand/build_icons.py 生成,不要手改 -->
+<!-- DroidDive logo: kepala robot saja, sisanya transparan. Vektor, hitam putih. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M4.84,5.88L8.83,5.88A1.84,1.84 0 0,1 10.67,7.72L10.67,16.28A1.84,1.84 0 0,1 8.83,18.12L4.84,18.12A1.84,1.84 0 0,1 3,16.28L3,7.72A1.84,1.84 0 0,1 4.84,5.88ZM15.17,5.88L19.16,5.88A1.84,1.84 0 0,1 21,7.72L21,16.28A1.84,1.84 0 0,1 19.16,18.12L15.17,18.12A1.84,1.84 0 0,1 13.33,16.28L13.33,7.72A1.84,1.84 0 0,1 15.17,5.88ZM10,12.26L10.67,12.26A1.33,1.33 0 0,0 13.33,12.26L14,12.26L14,16.28L13.39,16.74A0.61,0.61 0 0,0 12.8,16.28L11.2,16.28A0.61,0.61 0 0,0 10.61,16.74L10,16.28Z" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M52,26 L56,26 L56,36 L52,36 Z M54,16 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 M24,50 L30,50 L30,64 L24,64 Z M78,50 L84,50 L84,64 L78,64 Z M42,36 L66,36 A12,12 0 0,1 78,48 L78,66 A12,12 0 0,1 66,78 L42,78 A12,12 0 0,1 30,66 L30,48 A12,12 0 0,1 42,36 Z M44,51.5 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 M64,51.5 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 M47,65 L61,65 A2.5,2.5 0 0,1 61,70 L47,70 A2.5,2.5 0 0,1 47,65 Z" />
 </vector>
