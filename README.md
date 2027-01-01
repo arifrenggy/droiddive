@@ -204,8 +204,7 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
   berfungsi. Setelah pairing, helper berjalan lokal dan tidak membutuhkan Wi-Fi.
 
 3. **Hubungkan agen Anda**: di halaman **Hubungkan AI**, nyalakan sakelar
-  **Direct Control**, aktifkan koneksi remote (Tailscale) sampai alamat
-  alamat MCP HTTPS muncul, lalu berikan alamat itu ke agen Anda dan masukkan
+  **Direct Control**, aktifkan koneksi remote sampai alamat MCP HTTPS muncul, lalu berikan alamat itu ke agen Anda dan masukkan
   token akses melalui penyimpanan kredensial aman agen tersebut. **Jangan pernah
   menempel token di chat, repo, atau log.**
 
