@@ -132,13 +132,13 @@ Cukup beri perintah, lewat chat agen internal dengan model Anda atau lewat agen 
 
 ### Direct Control lewat MCP
 
-**Apa:** Sakelar **Direct Control** mengekspos 36 tool MCP agar agen AI eksternal mengendalikan ponsel secara langsung, tool demi tool, tanpa model internal dan tanpa API key di aplikasi. **Guna:** Agen Anda adalah otaknya, aplikasi ini tangannya; keputusan tiap langkah ada di agen Anda, eksekusi dan gerbang keamanannya di perangkat. **Cara pakai:** Nyalakan sakelar Direct Control di halaman Hubungkan AI, lalu hubungkan agen Anda ke alamat MCP dengan token akses.
+**Apa:** Sakelar **Direct Control** mengekspos 38 tool MCP agar agen AI eksternal mengendalikan ponsel secara langsung, tool demi tool, tanpa model internal dan tanpa API key di aplikasi. **Guna:** Agen Anda adalah otaknya, aplikasi ini tangannya; keputusan tiap langkah ada di agen Anda, eksekusi dan gerbang keamanannya di perangkat. **Cara pakai:** Nyalakan sakelar Direct Control di halaman Hubungkan AI, lalu hubungkan agen Anda ke alamat MCP dengan token akses.
 
 - **Sesi:** `direct_open`, `direct_close`, `direct_status`
 - **Membaca layar:** `phone_observe`, `phone_list_elements`, `phone_screenshot`, `phone_diagnose`, `phone_query`, `phone_find`, `phone_extract`, `phone_collect`, `phone_wait`, `phone_event`, `phone_dialog`
 - **Aksi:** `phone_tap`, `phone_scroll`, `phone_swipe`, `phone_type_text`, `phone_clear_text`, `phone_back`, `phone_press_key`, `phone_gesture`, `phone_set_wheel`, `phone_run`, `phone_system_command`
 - **Aplikasi:** `phone_list_apps`, `phone_launch_app`, `phone_take_user_app`, `phone_present_to_user`, `phone_app_after_task`, `phone_open_link`, `phone_share_text`
-- **Batch dan chat:** `direct_batch`, `direct_inbox`, `direct_reply`, `direct_wait`
+- **Batch dan chat:** `direct_batch`, `direct_inbox`, `direct_reply`, `direct_wait`, `direct_webhook_set`, `direct_webhook_clear`
 
 Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko (pembayaran, SMS, panggilan, uninstall) tidak dapat disetujui melalui MCP.
 
@@ -152,7 +152,11 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko (pemba
 
 ### Pemberitahuan pesan seketika
 
-**Apa:** `direct_wait` adalah long-poll yang menahan koneksi sampai ada pesan Direct Chat masuk, lalu kembali seketika dengan isinya. **Guna:** Agen Anda tahu saat itu juga, bukan polling berkala. **Cara pakai:** Agen eksternal mengulang `direct_wait` → `direct_reply`.
+**Apa:** `direct_wait` adalah long-poll yang menahan koneksi sampai ada pesan Direct Chat masuk, lalu kembali seketika dengan isinya. **Guna:** Agen Anda tahu saat itu juga, bukan polling berkala. **Cara pakai:** Selama terhubung, agen eksternal menjaga loop `direct_wait` → `direct_reply` terus berjalan, sehingga balasan Direct Chat otomatis tanpa menunggu polling. Indikator “agen online” di chat dan halaman Hubungkan AI menunjukkan loop ini aktif.
+
+### Balasan otomatis lewat webhook
+
+**Apa:** Agen eksternal yang terhubung dapat mendaftarkan endpoint HTTPS-nya dengan `direct_webhook_set`; setiap pesan Direct Chat baru langsung di-POST ke endpoint itu sebagai JSON (`id`, `kind`, `text`, `conversation_id`, `created_at`). **Guna:** Balasan otomatis tanpa agen harus menjaga koneksi long-poll — ponsel yang membangunkan agen, agen menjawab dengan `direct_reply`. **Cara pakai:** Agen memanggil `direct_webhook_set` dengan `url` HTTPS dan `secret` opsional; bila secret diberikan, body ditandatangani HMAC-SHA256 pada header `X-DroidDive-Signature`. Token MCP tidak pernah dikirim ke webhook, redirect tidak diikuti, host privat/loopback ditolak, dan pengiriman diulang terbatas dengan jeda. Status webhook terlihat di halaman Hubungkan AI dan dapat dihapus dari sana atau dengan `direct_webhook_clear`. Agen tetap harus online dengan endpoint yang dapat dijangkau atau loop `direct_wait`; aplikasi tidak dapat membangunkan agen yang offline.
 
 ### Penyedia agen eksternal
 
