@@ -264,6 +264,14 @@ Fitur berikut **belum ada** di versi ini dan direncanakan, bukan dijanjikan:
 
 Build rilis berjalan di GitHub Actions (`.github/workflows/droiddive-apk.yml`) dan menghasilkan artifact `DroidDive-arm64-v8a`. Signing memakai keystore proyek dari Actions secret; tidak ada kredensial signing di dalam repo.
 
+## Menghubungkan agen Anda
+
+Pengguna baru cukup menghubungkan agen AI-nya ke DroidDive sebagai server MCP (alamat dan token ada di halaman Hubungkan AI), lalu menyalakan **Direct Control**. Agen tidak perlu diberi tahu apa-apa lagi: saat terhubung, DroidDive mengirim **instruksi MCP** lengkap pada respons `initialize` — DroidDive itu apa (agen AI + alternatif Skydive untuk ponsel), alur kontrol background/layar utama (`direct_status` → `direct_open` → `phone_observe` → aksi → verifikasi → `direct_close`, `direct_batch` untuk urutan yang bisa diprediksi), aturan keamanan (`app_in_use_by_user`, `user_took_over`, `confirmation_required`, mode layar utama hanya atas permintaan Anda), dan kewajiban membalas Direct Chat otomatis: agen harus mendaftarkan webhook dengan `direct_webhook_set` **atau** menjaga loop `direct_wait` → `direct_reply` selama terhubung, tanpa menunggu Anda menyuruhnya mengecek pesan. Deskripsi tiap tool kunci juga memandu langkah berikutnya.
+
+Sebagai **cadangan saja** — untuk agen yang mengabaikan instruksi MCP — halaman Hubungkan AI menyediakan tombol **Salin prompt untuk agen**: prompt siap tempel berisi alamat MCP, penjelasan DroidDive, kewajiban webhook/loop `direct_wait`, cara kontrol, dan aturan keamanan. Alur normal tidak membutuhkannya.
+
+Batas jujurnya: aplikasi tidak bisa memaksa agen yang mengabaikan instruksi MCP atau yang sedang offline; pesan Direct Chat menunggu di inbox sampai agen terhubung dan menjalankan webhook/loop-nya. Indikator “agen online” menunjukkan apakah ada agen yang benar-benar menunggu.
+
 ## Ucapan Terima Kasih
 
 Proyek ini tidak dibangun dari awal, melainkan dibangun di atas proyek-proyek open source yang sudah ada. Terima kasih kepada:
