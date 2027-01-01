@@ -169,7 +169,7 @@ data class Exchange(
  * 认轮次、和存下的那份对上([ChatViewModel] 里按 [Exchange.runId])照旧用原来的编号。
  */
 val Exchange.recordedRun: String? get() = runId?.removePrefix(RunRecovery.INTERRUPTED_RUN_PREFIX)?.takeUnless {
-    it.startsWith(NoticeTurn.RUN_PREFIX) || it.startsWith(DeskChatOps.RUN_PREFIX) || it.startsWith(DirectChatDeps.RUN_PREFIX) || it.startsWith(REMINDER_RUN_PREFIX) ||
+    it.startsWith(NoticeTurn.RUN_PREFIX) || it.startsWith(DeskChatOps.RUN_PREFIX) || it.startsWith("direct:") || it.startsWith(REMINDER_RUN_PREFIX) ||
         it.startsWith(SCHEDULE_FAILED_RUN_PREFIX) || it.startsWith(SCHEDULE_UNCERTAIN_RUN_PREFIX)
 }
 

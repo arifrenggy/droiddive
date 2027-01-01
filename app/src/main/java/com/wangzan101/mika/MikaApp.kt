@@ -320,13 +320,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     /** 对话记录:整个进程一份,任务服务、聊天界面、结果卡片的按钮共用。 */
     val conversations: ConversationStore by lazy { ConversationStore(this) }
 
-    /** Renggy Flex Direct Control switch + Direct Chat inbox: one process-wide instance,
-     *  shared by the chat UI and the MCP runtime so their state never diverges. */
+    /** Direct Control switch: one process-wide instance shared by UI and MCP runtime. */
     val directSettings: com.wangzan101.mika.settings.DirectControlSettings by lazy {
         com.wangzan101.mika.settings.DirectControlSettings(java.io.File(filesDir, "settings"))
-    }
-    val directInbox: com.wangzan101.mika.direct.DirectChatStore by lazy {
-        com.wangzan101.mika.direct.DirectChatStore.get(this)
     }
 
     /**
@@ -547,6 +543,8 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         val t = com.wangzan101.mika.diag.StartupTimer()
         // 最先装上:之后的启动工作出错也有记录;顺带补记系统记下的上次退出(ANR、native 崩溃、低内存),数一下是不是连着崩
         t.step("log init") { MikaLog.init(filesDir) }
+        // Skydive murni: Direct Chat sudah dibuang, hapus data lamanya sekali.
+        runCatching { java.io.File(filesDir, "direct-chat").deleteRecursively() }
         t.step("crash guard") { com.wangzan101.mika.diag.CrashGuard.install(this) }
         // 发给模型的图一律转 JPEG:哪条路径没传编码器也用这一个(见 ModelImage.installed)
         com.wangzan101.mika.core.screen.vision.ModelImage.installed = com.wangzan101.mika.media.BitmapImageOps

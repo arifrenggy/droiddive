@@ -108,39 +108,6 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         return Prerequisites.Check(check.problems.filterNot { it == Problem.NoModel })
     }
 
-    /**
-     * Direct Chat send: optimistic desk-style exchange (thinking dots), persisted as a
-     * desk turn with a direct: runId, queued in the Direct inbox for Muse. The reply
-     * (direct_reply over MCP) fills the turn outcome and the store change reloads the UI.
-     */
-    private fun sendDirect(goal: String, ui: ChatUi): Routed {
-        val deps = vm.directChat ?: return Routed.NotSent
-        val id = ui.conversationId ?: store.newConversation()
-        claim(id)
-        val runId = DirectChatDeps.RUN_PREFIX + java.util.UUID.randomUUID()
-        val startedAt = clock()
-        _ui.update {
-            it.copy(
-                conversationId = id, blocked = null,
-                exchanges = it.exchanges + Exchange(
-                    goal, emptyList(), ExchangeStatus.Working, live = false,
-                    runId = runId, deskReply = "", startedAt = startedAt, atMs = startedAt,
-                ),
-            )
-        }
-        scope.launch(vm.io) {
-            deps.enqueue(id, runId, goal)
-            store.append(
-                id,
-                com.wangzan101.mika.core.agent.Turn(
-                    goal, "", com.wangzan101.mika.core.agent.DeskTurn.STATUS,
-                    runId = runId, atMs = startedAt,
-                ),
-            )
-        }
-        return Routed.Sent
-    }
-
     /** 引用写在话的前面;没有引用或列表为空时就是原话。 */
     private fun composeGoal(quotes: QuoteMessage.Quotes?, words: String): String =
         if (quotes == null || quotes.items.isEmpty()) words else QuoteMessage.compose(quotes, words)
@@ -157,12 +124,6 @@ internal class ChatSendOps(private val vm: ChatViewModel, private val session: C
         }
         // 只有「没主模型」可以由本对话的有效选择补足；其余前置条件原样保留。
         val check = withConversationMainModel(check)
-        // Renggy Flex Direct Chat: no provider but Direct Control on -> the message
-        // goes to the external agent's inbox instead of the NoModel block.
-        if (words.isNotEmpty() && ui.attachments.isEmpty()
-            && check.blockers.isNotEmpty() && check.blockers.all { it == Problem.NoModel }
-            && vm.directChat?.enabled?.value == true
-        ) return sendDirect(goal, ui)
         // 带附件:先复制进这条会话的工作区,再派成前台跟着的一件新任务(文件随它复制进子会话),有没有任务在跑都一样;
         // 不走前台时照旧随新任务直接开,任务在跑时不发
         if (ui.attachments.isNotEmpty()) {

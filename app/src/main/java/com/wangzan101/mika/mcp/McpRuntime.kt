@@ -83,26 +83,14 @@ class McpRuntime(
         if (!on) directControl.shutdown()
     }
 
-    private val endpoints = RemoteEndpoints(tasks, BuildConfig.VERSION_NAME, device = device.access, history = history, records = records, calls = calls, companion = companion,
-        log = taskLog, tokenClients = tokenClients,
+    private val endpoints = RemoteEndpoints(BuildConfig.VERSION_NAME,
+        tokenClients = tokenClients,
         access = {
             com.wangzan101.mika.settings.OriginAccessStore.get(context).policy()
                 .capabilitiesFor(com.wangzan101.mika.core.self.AccessOrigin.ExternalMcp)
         },
-        // 小应用的工具:每次请求现取端口,取不到也只是没有这些工具
-        miniapps = {
-            runCatching { com.wangzan101.mika.miniapp.MiniApps.get(context).port }
-                .onFailure { MikaLog.w("McpRuntime", "mini apps unavailable over MCP", it) }.getOrNull()
-        },
-        // 电脑交来的 .mikaapp 和导入页走同一条路（清绑定、保存器的检查和试跑、带的数据照样核对后拷进去），来源记导入
-        miniappInstall = { content ->
-            com.wangzan101.mika.miniapp.MiniAppTransfer.install(context, content, com.wangzan101.mika.core.miniapp.AppOrigin.Imported)
-        },
-        // Arif Mika Direct Control:开关关着时不给端口,直控工具不出现
         direct = { directControl.takeIf { directSettings.enabled.value } },
-        protocol = McpEndpoint,
-        // 别的 AI 交来的话进对话的前台(和在 Mika 里打字同一条路);电脑交来的文件用任务接口那份分块上传
-        desk = com.wangzan101.mika.frontdesk.ExternalDeskEntry(context.applicationContext as com.wangzan101.mika.MikaApp, tasks.fileAccess?.uploads))
+        protocol = McpEndpoint)
     /** 网页版 AI 的授权:授权码、已授权列表都在这;公网地址(Tailscale 给的或网关的)就是授权服务的地址。 */
     val oauth = com.wangzan101.mika.core.remote.RemoteOAuth(
         issuer = { publicBase() },
@@ -261,9 +249,9 @@ class McpRuntime(
 
     private fun startServer(want: McpModes.Listen): Boolean {
         val network = want == McpModes.Listen.PrivateNetworks
-        val h = RemoteHost(tasks, { if (settings.enabled.value) settings.token() else null }, settings.port, allowAllInterfaces = network,
+        val h = RemoteHost({ if (settings.enabled.value) settings.token() else null }, settings.port, allowAllInterfaces = network,
             serverVersion = BuildConfig.VERSION_NAME, onError = { MikaLog.w(TAG, "computer access server error", it) },
-            loopbackToken = usb::token, device = device.access, protocol = McpEndpoint, endpoints = endpoints, grants = tokenClients::grantFor)
+            loopbackToken = usb::token, protocol = McpEndpoint, endpoints = endpoints, grants = tokenClients::grantFor)
         return try {
             h.start()
             host = h

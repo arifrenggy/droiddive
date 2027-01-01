@@ -12,15 +12,14 @@
     <string name="mcp_usb_title">Connect through USB</string>
     <string name="mcp_network_title">Connect through Wi-Fi</string>
     <string name="direct_control_title">Direct Control</string>
-    <string name="direct_chat_mode">Direct Chat · DroidDive</string>
-    <string name="direct_control_sub">Let a connected AI drive the phone directly (direct_*/phone_* tools, background or main screen) and answer Direct Chat, without an internal model. Risky steps still need confirmation on this phone.</string>
+    <string name="direct_control_sub">Let a connected AI drive the phone directly (direct_*/phone_* tools, background or main screen). No internal model, no chat. Risky steps still need confirmation on this phone.</string>
     <string name="mcp_port_title">Listening port</string>
     <string name="mcp_port_dialog_sub">Change it when the default port is taken by another service on this phone. Applies immediately; the computer reconnects on the new port.</string>
     <string name="mcp_port_default">Default (%1$d)</string>
     <string name="mcp_port_custom">Port</string>
     <string name="mcp_port_invalid">Enter a whole number from 1024 to 65535.</string>
     <string name="mcp_port_apply">Apply</string>
-    <string name="mcp_cli_install_prompt">Connect to DroidDive on my phone. DroidDive is an AI agent app and a Skydive alternative for Android: with Direct Control you, my external agent, drive the phone yourself over MCP, with no internal model or API key in the app. Add the MCP server from the address and token below (Authorization: Bearer header), then list the tools and call direct_status. IMPORTANT, Direct Chat: I can chat with you inside the app, and you must answer automatically without me telling you to check. As soon as you connect, either register your HTTPS endpoint with direct_webhook_set so each new message is POSTed to you, or keep a direct_wait loop running and answer every entry with direct_reply using its exact id, resuming the loop after each reply. Phone control: direct_open with mode=background by default (my main screen stays free); mode=main only when I explicitly ask. Then phone_observe, act (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verify, direct_close; use direct_batch for predictable sequences. Safety: app_in_use_by_user means I am using that app, do not seize it; user_took_over in main mode means I touched the screen, stop at once; confirmation_required steps can only be approved by me on the phone. Never print the token in the conversation.</string>
+    <string name="mcp_cli_install_prompt">Connect to DroidDive on my phone. DroidDive is a Skydive-style phone-control server for Android: you, my external agent, drive the phone yourself over MCP. There is no internal agent, model or chat in the app. Add the MCP server from the address and token below (Authorization: Bearer header), list the tools and call direct_status. Phone control: direct_open mode=background by default (my main screen stays free); mode=main only when I explicitly ask. Then phone_observe, act (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verify, direct_close; use direct_batch for predictable sequences. Safety: app_in_use_by_user means I am using that app, do not seize it; user_took_over in main mode means I touched the screen, stop at once; confirmation_required steps can only be approved by me on the phone. Never print the token in the conversation.</string>
     <string name="progress_calling_mcp">Calling %1$s via MCP…</string>
     <string name="progress_called_mcp">Called %1$s via MCP</string>
     <string name="mcp_change_port">Change port</string>
@@ -116,13 +115,6 @@
     <string name="connect_step_url">URL</string>
     <string name="connect_step_code">Code</string>
     <string name="connect_step_message">Setup instructions</string>
-    <string name="direct_agent_online">External agent online — Direct Chat replies are automatic</string>
-    <string name="direct_agent_offline">No external agent waiting — replies wait until an agent connects</string>
-    <string name="direct_webhook_title">Direct Chat webhook</string>
-    <string name="direct_webhook_none">No webhook registered. A connected agent can register one with direct_webhook_set, or keep a direct_wait loop running.</string>
-    <string name="direct_webhook_remove">Remove webhook</string>
-    <string name="direct_auto_reply_hint">For automatic replies, the connected agent should register a webhook (direct_webhook_set) or keep calling direct_wait in a loop and answer with direct_reply.</string>
-    <string name="direct_agent_online_short">agent online</string>
     <string name="direct_copy_agent_prompt">Copy prompt for your agent</string>
     <string name="direct_copy_agent_prompt_sub">Backup only: agents already receive full instructions over MCP when they connect. Paste this only if your agent ignores them.</string>
 </resources>

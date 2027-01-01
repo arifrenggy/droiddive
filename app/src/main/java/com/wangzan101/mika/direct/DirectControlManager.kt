@@ -102,11 +102,6 @@ class DirectControlManager(
         put("ok", true)
         put("direct_control_enabled", enabled)
         put("session_open", session != null)
-        val webhook = DirectWebhook.config(java.io.File(app.filesDir, "direct-chat"))
-        put("webhook_registered", webhook != null)
-        webhook?.let { put("webhook_url", it.url) }
-        put("agent_online", DirectWebhook.agentOnline.value)
-        put("push_subscribers", com.wangzan101.mika.core.mcp.McpPush.subscriberCount)
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)
@@ -340,124 +335,6 @@ class DirectControlManager(
         val driver = MainScreenDriver(app)
         driver.start()
         return Session(null, null, null, System.currentTimeMillis(), MODE_MAIN, driver)
-    }
-
-    // ---------- Direct Chat / Muse provider inbox ----------
-
-    override suspend fun inbox(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        return inboxJson(args, timedOut = false, waitedMs = 0)
-    }
-
-    override suspend fun waitInbox(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        val waitSeconds = ((args["wait_seconds"] as? kotlinx.serialization.json.JsonPrimitive)
-            ?.content?.toIntOrNull() ?: 25).coerceIn(1, 55)
-        val kind = (args["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val started = System.currentTimeMillis()
-        val deadline = started + waitSeconds * 1000L
-        // Long-poll: wake the watcher the moment a request lands instead of
-        // making it poll on a timer. Short sleeps keep this simple and cheap;
-        // the store is in-memory.
-        DirectWebhook.waitingStarted()
-        try {
-        while (true) {
-            if (app.directInbox.pending(kind, false, 1).isNotEmpty()) {
-                return inboxJson(args, timedOut = false, waitedMs = System.currentTimeMillis() - started)
-            }
-            val remaining = deadline - System.currentTimeMillis()
-            if (remaining <= 0) {
-                return inboxJson(args, timedOut = true, waitedMs = System.currentTimeMillis() - started)
-            }
-            delay(minOf(250L, remaining))
-        }
-        } finally { DirectWebhook.waitingEnded() }
-    }
-
-    override suspend fun webhookSet(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        val url = (args["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-            ?: throw RemoteToolError("direct_webhook_set needs an https url.")
-        val secret = (args["secret"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val dir = java.io.File(app.filesDir, "direct-chat")
-        DirectWebhook.register(dir, url, secret)?.let { throw RemoteToolError(it) }
-        return buildJsonObject {
-            put("ok", true); put("webhook_registered", true); put("webhook_url", url.trim())
-            put("signed", !secret.isNullOrBlank())
-            put("note", "New Direct Chat messages will be POSTed to this endpoint; answer with direct_reply.")
-        }
-    }
-
-    override suspend fun webhookClear(): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        DirectWebhook.clear(java.io.File(app.filesDir, "direct-chat"))
-        return buildJsonObject { put("ok", true); put("webhook_registered", false) }
-    }
-
-    private fun inboxJson(args: JsonObject, timedOut: Boolean, waitedMs: Long): JsonObject {
-        val store = app.directInbox
-        val limit = (args["limit"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 20
-        val kind = (args["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val includeAnswered = (args["include_answered"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
-        val entries = store.pending(kind, includeAnswered, limit)
-        return buildJsonObject {
-            put("ok", true)
-            put("pending", store.pendingCount())
-            put("timed_out", timedOut)
-            put("waited_ms", waitedMs)
-            put("entries", kotlinx.serialization.json.buildJsonArray {
-                entries.forEach { e ->
-                    add(buildJsonObject {
-                        put("id", e.id); put("kind", e.kind); put("text", e.text)
-                        e.conversationId?.let { put("conversation_id", it) }
-                        e.payload?.let { put("payload", it) }
-                        put("created_at", e.createdAt)
-                        put("answered", e.answered)
-                        e.reply?.let { put("reply", it) }
-                    })
-                }
-            })
-        }
-    }
-
-    override suspend fun reply(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        val id = (args["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-            ?: throw RemoteToolError("direct_reply needs the inbox entry id.")
-        val text = (args["text"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-            ?: throw RemoteToolError("direct_reply needs reply text.")
-        val store = app.directInbox
-        val entry = store.get(id)
-            ?: throw RemoteToolError("Unknown inbox id: $id. Read direct_inbox first.")
-        if (entry.answered) {
-            return buildJsonObject {
-                put("ok", true); put("id", entry.id); put("kind", entry.kind)
-                put("already_answered", true); put("pending", store.pendingCount())
-            }
-        }
-        // Chat replies land in the conversation as the desk turn's outcome; the store
-        // change reloads the chat UI. A cancelled turn (note set) refuses the reply.
-        val convId = entry.conversationId
-        if (entry.kind == DirectChatStore.KIND_CHAT && convId != null) {
-            val turn = app.conversations.turns(convId).firstOrNull { it.runId == id }
-            if (turn?.note != null) {
-                store.answer(id, text)
-                throw RemoteToolError("cancelled: the user cancelled this message; do not retry.")
-            }
-            if (turn != null) {
-                app.conversations.updateTurn(convId, id) { it.copy(outcome = text) }
-            } else {
-                app.conversations.append(convId, com.wangzan101.mika.core.agent.Turn(
-                    entry.text, text, com.wangzan101.mika.core.agent.DeskTurn.STATUS,
-                    runId = id, atMs = entry.createdAt,
-                ))
-            }
-        }
-        val updated = store.answer(id, text) ?: entry
-        return buildJsonObject {
-            put("ok", true); put("id", updated.id); put("kind", updated.kind)
-            put("pending", store.pendingCount())
-        }
     }
 
     companion object {

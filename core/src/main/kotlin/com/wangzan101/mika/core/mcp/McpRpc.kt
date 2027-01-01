@@ -1,13 +1,11 @@
 package com.wangzan101.mika.core.mcp
 
 import com.wangzan101.mika.core.model.takeWhole
-import com.wangzan101.mika.core.remote.ExternalDesk
 import com.wangzan101.mika.core.remote.RemoteAccess
 import com.wangzan101.mika.core.remote.HttpResponse
 import com.wangzan101.mika.core.remote.HttpRequest
 import com.wangzan101.mika.core.remote.PhoneTools
 import com.wangzan101.mika.core.remote.ProtocolEndpoint
-import com.wangzan101.mika.core.remote.RemoteTaskService
 import com.wangzan101.mika.core.remote.RemoteToolError
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -25,26 +23,15 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.util.Base64
 
-/**
- * MCP JSON-RPC over Streamable HTTP. POST answers a single JSON response (stateless, both
- * protocol generations). Additively, a client that keeps its connection open may GET this
- * endpoint with `Accept: text/event-stream` to hold the standard server-to-client SSE stream:
- * DroidDive pushes `notifications/droiddive/direct_chat` there the moment a Direct Chat entry
- * arrives, so a persistent agent wakes without a direct_wait loop or a webhook. `initialize`
- * returns an `Mcp-Session-Id` the client may echo on the GET. Requests reaching here already
- * passed RemoteAccess (token, origin, rate limit).
- */
+/** MCP JSON-RPC over Streamable HTTP. POST answers a single JSON response (stateless, both protocol generations). Requests reaching here already passed RemoteAccess (token, origin, rate limit). */
 class McpRpc(
     private val tools: McpTools,
     private val serverVersion: String,
-    /** True when Direct Control is on: only then may a client hold the push notification stream. */
-    private val pushEnabled: Boolean = false,
     /** 每个过了门口、能读出来的请求:对方说自己是哪个客户端(没说时为空)。 */
     private val onRequest: (remote: java.net.InetAddress, clientName: String?) -> Unit = { _, _ -> },
 ) {
     fun handle(req: HttpRequest): HttpResponse {
-        if (req.method == "GET") return notificationStream(req)
-        if (req.method != "POST") return transportError(405, "Only POST and GET (notification stream) are supported on this endpoint", mapOf("Allow" to "POST, GET"))
+        if (req.method != "POST") return transportError(405, "Only POST is supported on this endpoint", mapOf("Allow" to "POST"))
         val type = req.header("content-type")?.substringBefore(';')?.trim()?.lowercase()
         if (type != "application/json") return transportError(415, "Content-Type must be application/json")
         req.header("accept")?.lowercase()?.let { a ->
@@ -76,45 +63,6 @@ class McpRpc(
         val bodyVersion = (meta?.get(META_VERSION) as? JsonPrimitive)?.contentOrNull
         return if (bodyVersion != null && method != "initialize") modern(req, id, method, params, meta, bodyVersion)
         else legacy(req, id, method, params)
-    }
-
-    /**
-     * The persistent server-to-client stream. Holds this connection open, sends an SSE comment
-     * heartbeat, and forwards every [McpPush] notification as one SSE `data:` JSON-RPC message.
-     * Ends when the client disconnects (write fails) or the server stops the stream.
-     */
-    private fun notificationStream(req: HttpRequest): HttpResponse {
-        val accept = req.header("accept")?.lowercase().orEmpty()
-        if ("text/event-stream" !in accept && "*/*" !in accept)
-            return transportError(406, "Accept must include text/event-stream for the notification stream")
-        if (!pushEnabled)
-            return transportError(403, "Direct Control is off on the phone; the push notification stream is unavailable. Ask the user to turn on Direct Control in DroidDive under Connect AI, then reconnect.")
-        onRequest(req.remote, null)
-        val sessionId = req.header("mcp-session-id")?.takeWhole(128) ?: java.util.UUID.randomUUID().toString()
-        return HttpResponse.streaming(200, mapOf(
-            "Content-Type" to "text/event-stream",
-            "Mcp-Session-Id" to sessionId,
-            "X-Accel-Buffering" to "no",
-        )) { out ->
-            val queue = java.util.concurrent.LinkedBlockingQueue<String>()
-            val sub = McpPush.subscribe { queue.offer(it) }
-            try {
-                out.write(": droiddive push stream open\n\n".toByteArray(Charsets.UTF_8)); out.flush()
-                while (true) {
-                    val event = queue.poll(HEARTBEAT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-                    if (event == null) {
-                        out.write(": heartbeat\n\n".toByteArray(Charsets.UTF_8))
-                    } else {
-                        out.write("data: $event\n\n".toByteArray(Charsets.UTF_8))
-                    }
-                    out.flush()
-                }
-            } catch (_: Exception) {
-                // Client went away or the socket closed: the stream simply ends.
-            } finally {
-                McpPush.unsubscribe(sub)
-            }
-        }
     }
 
     /** 新一代:版本、方法、工具名在头里各写一遍,和正文对不上就拒绝;不认的版本列出认的。 */
@@ -253,8 +201,6 @@ class McpRpc(
 
     companion object {
         const val PATH = "/mcp"
-        const val HEARTBEAT_MS = 15_000L
-        const val DIRECT_CHAT_NOTIFICATION = "notifications/droiddive/direct_chat"
         const val MODERN = "2026-07-28"
         val MODERN_VERSIONS = listOf(MODERN)
         /** 新的在前;握手时对方要的不认就给第一个。 */
@@ -323,28 +269,13 @@ class McpToolOutput(val structured: JsonObject?, val text: String = structured.t
 object McpEndpoint : ProtocolEndpoint {
     override val path = McpRpc.PATH
 
-    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
-
     override fun rejected(status: Int, message: String, headers: Map<String, String>) = McpRpc.transportError(status, message, headers)
 
     override fun handle(
-        req: HttpRequest, service: RemoteTaskService, phone: PhoneTools, desk: ExternalDesk?, serverVersion: String, onClient: (String?) -> Unit,
+        req: HttpRequest, phone: PhoneTools, serverVersion: String, onClient: (String?) -> Unit,
     ): HttpResponse {
-        val connection = req.connection
-        val directTools = phone.directTools?.let { McpDirectTools(it) }
-        val deskTools: McpTools? = desk?.let { McpDeskTools(it, req.accessClient, req.watch, req.grantKey, directEnabled = directTools != null) { names[connection] } }
-        // DroidDive Direct Control:开关开着时,直控工具和 desk 工具并列出现(没有 desk 时只有直控)
-        val tools: McpTools = when {
-            deskTools != null && directTools != null -> CombinedMcpTools(deskTools, directTools)
-            else -> deskTools ?: directTools ?: NoTools
-        }
-        return McpRpc(tools, serverVersion, pushEnabled = directTools != null) { _, name ->
-            if (name != null) {
-                names[connection] = name
-                if (names.size > 256) names.keys.firstOrNull()?.let(names::remove)
-            }
-            onClient(name)
-        }.handle(req)
+        val tools: McpTools = phone.directTools?.let { McpDirectTools(it) } ?: NoTools
+        return McpRpc(tools, serverVersion) { _, name -> onClient(name) }.handle(req)
     }
 }
 
@@ -352,15 +283,13 @@ object McpEndpoint : ProtocolEndpoint {
 /** Identitas DroidDive yang selalu membuka instructions MCP, apa pun keadaan switch. */
 internal object DroidDiveMcpText {
     const val IDENTITY =
-        "You are connected to DroidDive, an AI agent app and Skydive alternative for this Android phone. " +
-            "It works two equal ways: (1) the internal agent inside the app, using a model and provider the user " +
-            "chose, and (2) Direct Control, where you, an external AI agent, drive the phone yourself through MCP " +
-            "with no internal model or API key needed in the app. Use whichever way the tools below offer; do not " +
-            "assume the other way is available."
+        "You are connected to DroidDive, a Skydive-style phone-control server for this Android phone. " +
+            "There is no internal agent or model in the app and no chat: you, the external agent, drive " +
+            "the phone yourself through these MCP tools."
     const val DIRECT_OFF =
         "DIRECT CONTROL IS OFF. The direct_* and phone_* tools are not available right now. If the user wants " +
             "you to control the phone directly, ask them to turn on Direct Control in DroidDive under Connect AI, " +
-            "then reconnect. Until then, only the internal-agent tools below can be used."
+            "then reconnect."
 }
 
 /**
@@ -373,8 +302,8 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
 
     companion object {
         const val DIRECT_SECTION =
-        "DIRECT CONTROL IS ENABLED: you, the external agent, drive the phone yourself with the direct_* " +
-            "session tools and the phone_* tools, with no internal model or API key needed in the app.\n\n" +
+        "DIRECT CONTROL IS ENABLED: drive the phone yourself with the direct_* session tools and the " +
+            "phone_* tools. The session closes itself after a few idle minutes.\n\n" +
             "PHONE CONTROL. Two modes: background (default) works on a virtual display while the user's " +
             "main screen stays free; main drives the user's own screen live for guided help and must only " +
             "be opened when the user explicitly asked for that. Flow: direct_status to check state, " +
@@ -382,21 +311,6 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "as structured elements with @e refs, act with phone_tap / phone_scroll / phone_type_text / " +
             "phone_launch_app, verify with phone_observe or phone_screenshot, then direct_close. For a " +
             "predictable sequence use the fast method: one phone_observe, one direct_batch, one verification.\n\n" +
-            "DIRECT CHAT - ANSWER AUTOMATICALLY. The user can chat with you inside the app (Direct Chat). " +
-            "As soon as you connect you MUST set up one wake-up path and keep it for as long as you are " +
-            "connected, in this order of preference: (1) PUSH NOTIFICATIONS, if you keep your MCP " +
-            "connection open: GET this same /mcp endpoint with Accept: text/event-stream (echo the " +
-            "Mcp-Session-Id from initialize) and hold that stream; DroidDive sends a " +
-            "notifications/droiddive/direct_chat JSON-RPC notification the moment a message arrives, " +
-            "with params {id, kind, conversation_id, created_at} and no message text - then call " +
-            "direct_inbox and answer with direct_reply. (2) WEBHOOK, if you have a public HTTPS " +
-            "endpoint: register it with direct_webhook_set and each new message is POSTed to you. " +
-            "(3) DIRECT_WAIT LOOP, if neither fits: keep calling direct_wait, answer entries with " +
-            "direct_reply, call it again. Never wait for the user to tell you to check messages, and " +
-            "never poll on a slow schedule when push, a webhook or a direct_wait loop is possible. " +
-            "Answer every pending entry with direct_reply using its exact id; if a chat message asks " +
-            "you to do something on the phone, do it with the tools above and report the result in " +
-            "your reply.\n\n" +
             "SAFETY. If a tool returns app_in_use_by_user, the user is using that app on their main screen: " +
             "do not seize it, ask or wait. In main mode, user_took_over means the user touched the screen: " +
             "stop at once, direct_close, and only resume after asking. Risky steps (payment, sending, " +
@@ -428,61 +342,10 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
     }
 }
 
-/** 两组 MCP 工具并列:定义拼在一起,调用按名字分发。 */
-private class CombinedMcpTools(private val first: McpTools, private val second: McpTools) : McpTools {
-    // Identitas hanya sekali di awal: bagian internal lalu bagian Direct Control.
-    override val instructions: String =
-        DroidDiveMcpText.IDENTITY + "\n\n" + McpDeskTools.INTERNAL_SECTION + "\n\n" + McpDirectTools.DIRECT_SECTION
-    override fun definitions(): JsonArray = JsonArray(first.definitions() + second.definitions())
-    override fun has(name: String) = first.has(name) || second.has(name)
-    override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput =
-        if (second.has(name)) second.call(name, args, client) else first.call(name, args, client)
-}
-
 /** 手机没接前台时:协议照常应答,没有工具。 */
 private object NoTools : McpTools {
-    override val instructions = DroidDiveMcpText.IDENTITY + "\n\n" + DroidDiveMcpText.DIRECT_OFF +
-        " DroidDive on this phone cannot take messages right now; ask the user to open DroidDive on the phone."
+    override val instructions = DroidDiveMcpText.IDENTITY + "\n\n" + DroidDiveMcpText.DIRECT_OFF
     override fun definitions() = JsonArray(emptyList())
     override fun has(name: String) = false
     override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput = throw RemoteToolError("Unknown tool: $name")
-}
-
-/**
- * Registry of open MCP push streams (one per persistent agent connection). The app publishes a
- * Direct Chat arrival here; every subscribed stream receives the same JSON-RPC notification.
- * Payload carries only id/kind/conversation/created_at, never message text: the agent fetches
- * the content through direct_inbox over its authenticated connection.
- */
-object McpPush {
-    private val subscribers = java.util.concurrent.CopyOnWriteArraySet<(String) -> Unit>()
-    @Volatile var onChange: (() -> Unit)? = null
-
-    val subscriberCount: Int get() = subscribers.size
-
-    fun subscribe(listener: (String) -> Unit): (String) -> Unit {
-        subscribers += listener
-        onChange?.invoke()
-        return listener
-    }
-
-    fun unsubscribe(listener: (String) -> Unit) {
-        subscribers -= listener
-        onChange?.invoke()
-    }
-
-    fun publishDirectChat(id: String, kind: String, conversationId: String?, createdAt: Long) {
-        if (subscribers.isEmpty()) return
-        val note = buildJsonObject {
-            put("jsonrpc", "2.0")
-            put("method", McpRpc.DIRECT_CHAT_NOTIFICATION)
-            putJsonObject("params") {
-                put("id", id)
-                put("kind", kind)
-                conversationId?.let { put("conversation_id", it) }
-                put("created_at", createdAt)
-            }
-        }.toString()
-        subscribers.forEach { runCatching { it(note) } }
-    }
 }

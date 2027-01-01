@@ -12,15 +12,14 @@
     <string name="mcp_usb_title">Hubungkan lewat USB</string>
     <string name="mcp_network_title">Hubungkan lewat Wi-Fi</string>
     <string name="direct_control_title">Direct Control</string>
-    <string name="direct_chat_mode">Direct Chat · DroidDive</string>
-    <string name="direct_control_sub">Izinkan AI yang terhubung mengendalikan HP langsung (tool direct_*/phone_*, layar background atau layar utama) dan membalas Direct Chat, tanpa model internal. Langkah berisiko tetap butuh konfirmasi di HP ini.</string>
+    <string name="direct_control_sub">Izinkan AI yang terhubung mengendalikan HP langsung (tool direct_*/phone_*, layar background atau layar utama). Tanpa model internal, tanpa chat. Langkah berisiko tetap butuh konfirmasi di HP ini.</string>
     <string name="mcp_port_title">Port pendengaran</string>
     <string name="mcp_port_dialog_sub">Ubah jika port bawaan dipakai layanan lain di ponsel ini. Berlaku langsung; komputer tersambung ulang lewat port baru.</string>
     <string name="mcp_port_default">Bawaan (%1$d)</string>
     <string name="mcp_port_custom">Port</string>
     <string name="mcp_port_invalid">Masukkan angka bulat dari 1024 sampai 65535.</string>
     <string name="mcp_port_apply">Terapkan</string>
-    <string name="mcp_cli_install_prompt">Hubungkan dirimu ke DroidDive di ponsel saya. DroidDive adalah aplikasi agen AI sekaligus alternatif Skydive untuk Android: dengan Direct Control kamu, agen eksternal saya, mengendalikan ponsel langsung lewat MCP, tanpa model internal atau API key di aplikasi. Tambahkan server MCP dari alamat dan token di bawah (header Authorization: Bearer), lalu tampilkan daftar tool dan panggil direct_status. PENTING, Direct Chat: saya bisa chat denganmu di dalam aplikasi, dan kamu wajib menjawab otomatis tanpa saya suruh mengecek. Begitu terhubung, daftarkan endpoint HTTPS kamu dengan direct_webhook_set agar tiap pesan baru langsung di-POST ke kamu, atau jaga loop direct_wait terus berjalan dan jawab tiap entri dengan direct_reply memakai id persisnya, lalu lanjutkan loop setelah tiap balasan. Kontrol ponsel: direct_open mode=background sebagai default (layar utama saya tetap bebas); mode=main hanya bila saya minta eksplisit. Lalu phone_observe, bertindak (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verifikasi, direct_close; pakai direct_batch untuk urutan yang bisa diprediksi. Keamanan: app_in_use_by_user berarti saya sedang memakai aplikasi itu, jangan rebut; user_took_over di mode main berarti saya menyentuh layar, berhenti seketika; langkah confirmation_required hanya bisa saya setujui di ponsel. Jangan tampilkan token di percakapan.</string>
+    <string name="mcp_cli_install_prompt">Hubungkan dirimu ke DroidDive di ponsel saya. DroidDive adalah server kontrol ponsel gaya Skydive untuk Android: kamu, agen eksternal saya, mengendalikan ponsel langsung lewat MCP. Tidak ada agen internal, model, atau chat di aplikasi. Tambahkan server MCP dari alamat dan token di bawah (header Authorization: Bearer), tampilkan daftar tool dan panggil direct_status. Kontrol ponsel: direct_open mode=background sebagai default (layar utama saya tetap bebas); mode=main hanya bila saya minta eksplisit. Lalu phone_observe, bertindak (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verifikasi, direct_close; pakai direct_batch untuk urutan yang bisa diprediksi. Keamanan: app_in_use_by_user berarti saya sedang memakai aplikasi itu, jangan rebut; user_took_over di mode main berarti saya menyentuh layar, berhenti seketika; langkah confirmation_required hanya bisa saya setujui di ponsel. Jangan tampilkan token di percakapan.</string>
     <string name="progress_calling_mcp">Memanggil %1$s via MCP…</string>
     <string name="progress_called_mcp">%1$s telah dipanggil via MCP</string>
     <string name="mcp_change_port">Ganti port</string>
@@ -116,13 +115,6 @@
     <string name="connect_step_url">URL</string>
     <string name="connect_step_code">Kode</string>
     <string name="connect_step_message">Petunjuk koneksi</string>
-    <string name="direct_agent_online">Agen eksternal online — balasan Direct Chat otomatis</string>
-    <string name="direct_agent_offline">Belum ada agen eksternal menunggu — balasan menunggu agen terhubung</string>
-    <string name="direct_webhook_title">Webhook Direct Chat</string>
-    <string name="direct_webhook_none">Belum ada webhook terdaftar. Agen yang terhubung bisa mendaftarkannya dengan direct_webhook_set, atau menjaga loop direct_wait tetap jalan.</string>
-    <string name="direct_webhook_remove">Hapus webhook</string>
-    <string name="direct_auto_reply_hint">Agar balasan otomatis, agen yang terhubung mendaftarkan webhook (direct_webhook_set) atau terus memanggil direct_wait dalam loop lalu menjawab dengan direct_reply.</string>
-    <string name="direct_agent_online_short">agen online</string>
     <string name="direct_copy_agent_prompt">Salin prompt untuk agen</string>
     <string name="direct_copy_agent_prompt_sub">Hanya cadangan: agen sudah menerima instruksi lengkap lewat MCP saat terhubung. Tempel ini hanya bila agenmu mengabaikannya.</string>
 </resources>

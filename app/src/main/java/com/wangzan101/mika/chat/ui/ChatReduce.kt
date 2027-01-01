@@ -158,7 +158,7 @@ internal object ChatReduce {
         // 前台写的一轮(聊天、通话里前台回的话,和它的汇报):画成前台的一行,派出的任务各画一张卡片
         if (DeskTurn.isDesk(t)) {
             // Renggy Flex Direct Chat turn still waiting for the external agent.
-            val directWaiting = t.runId?.startsWith(DirectChatDeps.RUN_PREFIX) == true &&
+            val directWaiting = t.runId?.startsWith("direct:") == true &&
                 t.outcome.isEmpty() && t.note == null
             val status = when {
                 directWaiting -> ExchangeStatus.Working

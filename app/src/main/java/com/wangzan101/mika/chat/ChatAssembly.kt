@@ -170,11 +170,5 @@ internal fun chatViewModel(app: MikaApp): ChatViewModel = with(app) {
                 // 和外部入口共用:同一段对话一个回话队列
                 turns = deskTurns,
             ),
-            directChat = com.wangzan101.mika.chat.ui.DirectChatDeps(app.directSettings.enabled) { convId, runId, text ->
-                app.directInbox.enqueue(
-                    com.wangzan101.mika.direct.DirectChatStore.KIND_CHAT, text,
-                    conversationId = convId, id = runId,
-                )
-            },
         )
 }

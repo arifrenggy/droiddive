@@ -52,29 +52,6 @@ interface DirectPort {
     /** Run one allowlisted internal phone tool by name with JSON arguments. */
     suspend fun callTool(name: String, args: JsonObject): DirectResult
 
-    /**
-     * Direct Chat / external-agent provider inbox: requests the user (or an app feature that
-     * would normally call a model) left for the external agent. [args] may carry
-     * "limit" and "kind". Reading does not consume; answering does.
-     */
-    suspend fun inbox(args: JsonObject): JsonObject
-
-    /** Answer one inbox request by "id" with "text"; the reply shows in the app chat. */
-    suspend fun reply(args: JsonObject): JsonObject
-
-    /**
-     * Long-poll the inbox: hold the call until a pending request exists or
-     * "wait_seconds" (default 25, max 55) elapses, then return like [inbox]
-     * plus "timed_out" and "waited_ms". Lets a watcher wake instantly when
-     * the user sends a Direct Chat message instead of polling on a timer.
-     */
-    suspend fun waitInbox(args: JsonObject): JsonObject
-
-    /** Register an HTTPS webhook that receives new inbox entries as JSON POSTs. */
-    suspend fun webhookSet(args: JsonObject): JsonObject
-
-    /** Remove the registered webhook, if any. */
-    suspend fun webhookClear(): JsonObject
 }
 
 class DirectTools(private val port: DirectPort) {
@@ -89,11 +66,6 @@ class DirectTools(private val port: DirectPort) {
         CLOSE -> DirectResult(port.close())
         STATUS -> DirectResult(port.status())
         BATCH -> batch(args)
-        INBOX -> DirectResult(port.inbox(args))
-        REPLY -> DirectResult(port.reply(args))
-        WAIT -> DirectResult(port.waitInbox(args))
-        WEBHOOK_SET -> DirectResult(port.webhookSet(args))
-        WEBHOOK_CLEAR -> DirectResult(port.webhookClear())
         in ALLOWLIST -> port.callTool(name, args)
         else -> throw RemoteToolError("Unknown tool: $name")
     }
@@ -158,11 +130,6 @@ class DirectTools(private val port: DirectPort) {
         const val CLOSE = "direct_close"
         const val STATUS = "direct_status"
         const val BATCH = "direct_batch"
-        const val INBOX = "direct_inbox"
-        const val REPLY = "direct_reply"
-        const val WAIT = "direct_wait"
-        const val WEBHOOK_SET = "direct_webhook_set"
-        const val WEBHOOK_CLEAR = "direct_webhook_clear"
         const val MAX_BATCH_STEPS = 30
 
         /** Phase-2 allowlist: core phone control on the background display. */
@@ -200,8 +167,7 @@ class DirectTools(private val port: DirectPort) {
                     "screen live, like Reflex, for guided help the user watches; only open it when the user " +
                     "asked for that, and stop as soon as the user touches the screen. Call this before phone_* " +
                     "tools, then phone_observe, act, verify, and direct_close when done. Prefer one " +
-                    "direct_batch for a predictable sequence. Fails while an in-app agent task is using the " +
-                    "phone display. The session closes " +
+                    "direct_batch for a predictable sequence. The session closes " +
                     "itself after a few idle minutes.",
                 schema(buildJsonObject {
                     put("mode", buildJsonObject {
@@ -220,12 +186,8 @@ class DirectTools(private val port: DirectPort) {
             ),
             RemoteTool(
                 STATUS,
-                "First call after connecting: reports whether Direct Control is enabled, whether a session is " +
-                    "open and its mode, whether a Direct Chat webhook is registered, how many push " +
-                    "notification streams are open (push_subscribers), and whether an agent is online. " +
-                    "Set up a wake-up path now so Direct Chat is answered automatically, in order: " +
-                    "(1) hold the MCP push stream (GET /mcp, Accept: text/event-stream) for " +
-                    "notifications/droiddive/direct_chat, (2) direct_webhook_set, (3) a direct_wait loop.",
+                "First call after connecting: reports whether Direct Control is enabled and whether a " +
+                    "session is open and its mode. Then direct_open, phone_observe, act, verify, direct_close.",
                 emptySchema, true,
             ),
             RemoteTool(
@@ -249,63 +211,6 @@ class DirectTools(private val port: DirectPort) {
                     })
                     put("stop_on_error", buildJsonObject { put("type", "boolean") })
                 }, listOf("steps")), false,
-            ),
-            RemoteTool(
-                INBOX,
-                "Read pending Direct Chat / external-agent provider requests: messages the user typed in the app chat " +
-                    "(kind=chat) and structured model requests from app features (kind=vision, media, agent, " +
-                    "transcribe, tts, summary, miniapp) that the external agent answers instead of an internal " +
-                    "model. Reading does not consume them; direct_reply answers one.",
-                schema(buildJsonObject {
-                    put("limit", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 50) })
-                    put("kind", buildJsonObject { put("type", "string") })
-                    put("include_answered", buildJsonObject { put("type", "boolean") })
-                }), true,
-            ),
-            RemoteTool(
-                WAIT,
-                "Wait for a pending Direct Chat / external-agent provider request without polling: holds the call " +
-                    "until one arrives or wait_seconds (default 25, max 55) elapses, then returns the same " +
-                    "shape as direct_inbox plus timed_out and waited_ms. A watcher should call this in a " +
-                    "loop for as long as you are connected and answer with direct_reply as soon as entries " +
-                    "appear, so Direct Chat replies are automatic with no polling delay. Prefer the MCP " +
-                    "push stream (GET /mcp, Accept: text/event-stream, notifications/droiddive/direct_chat) " +
-                    "if you keep your connection open, or register direct_webhook_set; this loop is the " +
-                    "fallback when neither fits, and is then required while connected.",
-                schema(buildJsonObject {
-                    put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 55) })
-                    put("limit", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 50) })
-                    put("kind", buildJsonObject { put("type", "string") })
-                }), true,
-            ),
-            RemoteTool(
-                WEBHOOK_SET,
-                "Register your HTTPS endpoint for automatic Direct Chat replies: every new message is " +
-                    "POSTed there as JSON {event,id,kind,text,conversation_id,created_at} the moment it " +
-                    "arrives, so you can answer with direct_reply without polling or holding a " +
-                    "direct_wait loop. Optional secret signs the body: header X-DroidDive-Signature " +
-                    "sha256=<HMAC-SHA256 hex>. HTTPS only, public hosts only, redirects not followed, " +
-                    "limited retry. Replaces any previous webhook; direct_status shows the current one.",
-                schema(buildJsonObject {
-                    put("url", buildJsonObject { put("type", "string") })
-                    put("secret", buildJsonObject { put("type", "string") })
-                }, listOf("url")), false,
-            ),
-            RemoteTool(
-                WEBHOOK_CLEAR,
-                "Remove the registered Direct Chat webhook. Messages then wait for direct_wait/direct_inbox.",
-                emptySchema, false,
-            ),
-            RemoteTool(
-                REPLY,
-                "Answer one direct_inbox/direct_wait/webhook request by its exact id; never invent an id. For " +
-                    "kind=chat the reply appears in the app conversation. After replying, immediately resume " +
-                    "the direct_wait loop (unless a webhook is registered) so the next message is answered " +
-                    "without waiting.",
-                schema(buildJsonObject {
-                    put("id", buildJsonObject { put("type", "string") })
-                    put("text", buildJsonObject { put("type", "string") })
-                }, listOf("id", "text")), false,
             ),
         )
 

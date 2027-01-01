@@ -70,13 +70,6 @@ fun McpScreen(runtime: McpRuntime, onBack: () -> Unit, onOpenConversation: ((Str
     val enabled by runtime.settings.enabled.collectAsState()
     val usbOn by runtime.usb.enabled.collectAsState()
     val directOn by runtime.directSettings.enabled.collectAsState()
-    val agentOnline by com.wangzan101.mika.direct.DirectWebhook.agentOnline.collectAsState()
-    var webhookUrl by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(directOn, agentOnline) {
-        webhookUrl = withContext(Dispatchers.IO) {
-            com.wangzan101.mika.direct.DirectWebhook.config(java.io.File(context.filesDir, "direct-chat"))?.url
-        }
-    }
     val relayConfig by runtime.relaySettings.config.collectAsState()
     val relayState by runtime.relayState.collectAsState()
     val tailscaleConfig by runtime.tailscaleSettings.config.collectAsState()
@@ -128,7 +121,7 @@ fun McpScreen(runtime: McpRuntime, onBack: () -> Unit, onOpenConversation: ((Str
         tailscaleMode = tailscaleMode, tailscaleOn = tailscaleConfig.on, tailscale = tailscaleState,
         relayPaired = relayConfig.paired, relayEnabled = relayConfig.enabled, relayState = relayState,
         publicBase = publicBase, clients = clients, tokenClients = tokenClients, code = code, conversations = conversations.size,
-        conversationList = conversations, selected = selected, direct = directOn, webhookUrl = webhookUrl, agentOnline = agentOnline)
+        conversationList = conversations, selected = selected, direct = directOn)
     // 「在对话里发给它」那段说明一次给全:令牌反正要给它,不让它连到一半再回头要。
     // 远程就绪时写明就连这台的公网地址(电脑上插着别的手机也不走数据线);没开远程时令牌给 Wi-Fi / 私有 VPN 用
     val t = token
@@ -144,7 +137,6 @@ fun McpScreen(runtime: McpRuntime, onBack: () -> Unit, onOpenConversation: ((Str
         cancelTailscale = { openLogin = false; change { runtime.setTailscaleEnabled(false) } },
         logoutTailscale = { change { runtime.logoutTailscale() }; stack = listOf(ConnectPage.Home.name) },
         usb = runtime::setUsbEnabled, wifi = runtime::setEnabled, direct = runtime::setDirectEnabled, fixPort = { editingPort = true },
-        clearWebhook = { change { com.wangzan101.mika.direct.DirectWebhook.clear(java.io.File(context.filesDir, "direct-chat")); webhookUrl = null } },
         copyConfig = { ui.configUrl?.let { url -> copy(context, McpRuntime.clientConfig(url, token)); issue(TokenClients.FROM_CONFIG) } },
         issue = ::issue,
         newCode = runtime.oauth::newCode,

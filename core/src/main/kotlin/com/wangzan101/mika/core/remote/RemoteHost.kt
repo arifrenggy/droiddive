@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.remote
 
-import com.wangzan101.mika.core.device.DeviceAccess
 import java.net.InetAddress
 import java.net.InetSocketAddress
 
@@ -14,7 +13,6 @@ data class RemoteActivity(val recentClients: Int = 0, val lastRequestAtMs: Long?
  * [token] 哪里来的连接都认;[loopbackToken] 只认本机回环来的(电脑经 `adb forward` 进来就是回环)。
  */
 class RemoteHost(
-    tasks: RemoteTasks,
     private val token: () -> String?,
     private val port: Int,
     private val allowAllInterfaces: Boolean,
@@ -22,12 +20,9 @@ class RemoteHost(
     private val clock: () -> Long = System::currentTimeMillis,
     private val onError: (Throwable) -> Unit = {},
     loopbackToken: () -> String? = { null },
-    device: DeviceAccess? = null,
-    history: RemoteHistory? = null,
-    records: RunExportSource? = null,
     /** 并列的 MCP 入口(core/mcp 的 McpEndpoint);为 null 时只有任务 API。传了 [endpoints] 时它也要带上同一个。 */
     protocol: ProtocolEndpoint? = null,
-    private val endpoints: RemoteEndpoints = RemoteEndpoints(tasks, serverVersion, clock, device, history, records, protocol = protocol),
+    private val endpoints: RemoteEndpoints = RemoteEndpoints(serverVersion, clock, protocol = protocol),
     /** 发给每个 AI 的令牌([TokenClients.grantFor]);为 null 时只认 [token] 和 [loopbackToken]。 */
     grants: ((String) -> String?)? = null,
 ) {
