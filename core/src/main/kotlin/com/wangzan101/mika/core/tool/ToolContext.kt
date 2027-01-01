@@ -1,72 +1,26 @@
 package com.wangzan101.mika.core.tool
 
-import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
-import com.wangzan101.mika.core.learn.knowledge.GuideCatalog
-import com.wangzan101.mika.core.learn.memory.Change
-import com.wangzan101.mika.core.learn.memory.MemoryStore
-import com.wangzan101.mika.core.learn.memory.ProfileStore
-import com.wangzan101.mika.core.learn.memory.UserUtterances
-import com.wangzan101.mika.core.screen.vision.ImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
-import com.wangzan101.mika.core.screen.visual.Shots
 import com.wangzan101.mika.core.capability.CapabilityKey
-import com.wangzan101.mika.core.learn.knowledge.BundledScripts
 import com.wangzan101.mika.core.model.takeWhole
-import com.wangzan101.mika.core.trigger.Scheduled
-import com.wangzan101.mika.core.trigger.TriggerDefinition
-import com.wangzan101.mika.core.trigger.ScheduleAdmin
-import com.wangzan101.mika.core.run.ChildRunHost
 import com.wangzan101.mika.core.run.RunSpec
+import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
+import com.wangzan101.mika.core.screen.vision.ImageOps
+import com.wangzan101.mika.core.screen.visual.Shots
 
-/** 本任务的配置(模型、技能、记忆、开关);能力各自的端口与开关在能力里。 */
+/**
+ * Skydive-only tool configuration: phone screen tools for an external agent.
+ * No internal model, memory, skills, schedule, web search, or mini-apps.
+ * Vision fields stay null in Direct Control (the external agent sees screenshots).
+ */
 internal class ToolConfig(
-    val visionEnabled: Boolean,
-    val skills: GuideCatalog?,
-    val recordFrames: Boolean,
-    val vision: VisionService?,
-    val inlineScreen: Boolean,
-    /** 元素优先:可读页面不把截图送给主模型,读不到时自动补图。 */
-    val adaptiveVision: Boolean,
-    val memory: MemoryStore?,
-    val profile: ProfileStore?,
-    val utterances: UserUtterances?,
-    val conversationId: String?,
-    val imageOps: ImageOps?,
-    /** 存下一个定时任务,并说明能不能准时(见 [Scheduled])。 */
-    val scheduleTrigger: ((TriggerDefinition) -> Scheduled)? = null,
-    val scheduleAdmin: ScheduleAdmin? = null,
+    val visionEnabled: Boolean = false,
+    val recordFrames: Boolean = false,
+    val inlineScreen: Boolean = false,
+    val adaptiveVision: Boolean = false,
+    val imageOps: ImageOps? = null,
     val runSpec: RunSpec? = null,
-    val childHost: ChildRunHost? = null,
-    /** 这个对话里用户发来的屏幕;没有时不提供 view_user_screen。 */
-    val userScreens: com.wangzan101.mika.core.screen.user.UserScreenSource? = null,
-    /** 用户的个人技能;给了(且有技能目录、用户本次说的话)才提供 skill_save。 */
-    val personalSkills: com.wangzan101.mika.core.learn.skills.PersonalSkills? = null,
-    /** 改 Mika 自己设置的白名单入口;为空时不提供 settings_list、settings_set。 */
-    val selfConfig: com.wangzan101.mika.core.self.SelfConfig? = null,
-    /** Owner-only read-only self-debugging port; null omits all diag_* tools. */
-    val selfDiag: com.wangzan101.mika.core.self.SelfDiag? = null,
-    /** 存下的运行记录;给了、而这个对话之前有记过运行的轮次时提供 history_read。 */
-    val runRecords: com.wangzan101.mika.core.run.record.RunRecords? = null,
-    /** 用户配置并启用的网页搜索;为空时不提供 web_search。 */
-    val webSearch: com.wangzan101.mika.core.search.WebSearch? = null,
-    /** 读 Mika 自己的状态;只对手机上、有用户的 UI 主任务给。 */
-    val self: com.wangzan101.mika.core.self.SelfPort? = null,
-    /** 操作 Mika 自己的界面/文件/通知/剪贴板;和 [self] 一样只对手机上、有用户的 UI 主任务给。 */
-    val selfOperate: com.wangzan101.mika.core.self.SelfPort? = null,
-    /** Save a captured PNG in this task's workspace; screen tools do not depend on the sandbox capability. */
     val saveScreenshot: (suspend (String, ByteArray) -> String)? = null,
-    /** 跨会话任务摘要;给了才提供 task_memory_search / task_memory_timeline / task_memory_step。 */
-    val taskMemory: com.wangzan101.mika.core.learn.memory.TaskMemoryStore? = null,
-    /** 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的);给了才提供 notices_read。 */
-    val notices: com.wangzan101.mika.core.proactive.NoticeSource? = null,
-    /** 下载别人分享的技能(带 Mika 的网络代理);给了才提供 skill_import。 */
-    val skillFetch: com.wangzan101.mika.core.learn.skills.SkillFetch? = null,
-    /** 不开浏览器把一页取成文字;为空时不提供 web_fetch,只能用浏览器读页面。 */
-    val webFetch: com.wangzan101.mika.core.search.WebFetch? = null,
 )
-
-/** 一个任务里按规矩不收的记忆写入,到这么多条为止不计入连续失败;再多就照常计(见 [ToolContext.noteMemoryRefusal])。 */
-internal const val MAX_QUIET_MEMORY_REFUSALS = 12
 
 /**
  * 工具执行时共用的东西:配置、核查材料、能力放进来的东西([get]),以及跨工具的少量状态(被拒的付款申报、允许打开的链接……)。
@@ -77,8 +31,6 @@ internal class ToolContext(
     val evidence: EvidenceLog,
     /** 本任务可能提供的全部工具的声明(页面脚本按动作找工具)。 */
     val tools: ToolIndex,
-    /** 能跑技能脚本的能力;没有为 null。 */
-    val scripts: BundledScripts?,
     val shots: Shots,
     /** Per-run fix & live-probe loop guard (shared across parallel reads in the same run). */
     val fixTracker: com.wangzan101.mika.core.self.FixAttemptTracker = com.wangzan101.mika.core.self.FixAttemptTracker(),
@@ -86,7 +38,7 @@ internal class ToolContext(
     private val parts = HashMap<CapabilityKey<*>, Any>()
 
     /** 同轮读取共用端口和已有截图,调用编号、记忆候选等各存一份。 */
-    fun forRead(id: String) = ToolContext(config, EvidenceLog(), tools, scripts, shots, fixTracker).also {
+    fun forRead(id: String) = ToolContext(config, EvidenceLog(), tools, shots, fixTracker).also {
         it.parts.putAll(parts)
         it.callId = id
     }
@@ -115,7 +67,6 @@ internal class ToolContext(
     /** 自身工具的当次同意;由 AgentLoop 把等用户回答的那条路接进来,测试里换成假实现。 */
     var ask: AskPort? = null
     /** 本任务已经发过几条自身通知(每任务限 3 条)。 */
-    var selfNotifies = 0
     /** 本任务已经做过几次用户浏览器动作(打开/搜索/代登录,每任务限 5 次)。 */
     /** 本次调用所在的轮次(循环的「第 N 步」)。 */
     var currentStep: Int

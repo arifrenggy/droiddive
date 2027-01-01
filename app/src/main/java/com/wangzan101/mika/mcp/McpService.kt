@@ -1,26 +1,27 @@
 package com.wangzan101.mika.mcp
 
-import com.wangzan101.mika.diag.MikaLog
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.enterForeground
 import com.wangzan101.mika.i18n.tr
-import com.wangzan101.mika.task.TaskService
+import com.wangzan101.mika.ui.MainActivity
 
 /**
- * 电脑连接打开期间的前台服务:只为让进程在后台活着、端口一直开着;收到的任务照旧交给 [TaskService] 去跑。
- * 任务服务没任务时会自己退出,所以监听不放在它里面。常驻通知只显示「Mika 正常运行」,不塞技术细节。
- * 被系统回收后会重建(START_STICKY);开关都关了就当场退出。清单里 stopWithTask=false:从最近任务滑掉
- * Mika 只结束界面,不跟着停掉监听(电脑连接要在后台一直可连,滑掉窗口不能等于关掉电脑连接)。
- *
- * 电脑经 USB 调试打开、关掉 USB 方式也是起这个服务:清单里它对外开放,但要求调用方持有
- * INTERACT_ACROSS_USERS_FULL。这个权限 shell 有,普通 App 拿不到(只给系统签名和安装器,adb 也授不了),
- * 所以只有 `adb shell am start-foreground-service` 这样以 shell 身份发起的才起得了;Mika 自己起不受限。
- * 以前台服务的方式起:安卓 12 起后台的 App 一般不能自己开前台服务,但由 shell 发起的启动不在此限。
+ * Foreground service while computer access (MCP) is on: keeps the process and
+ * listening port alive in the background. Skydive-only: it serves Direct
+ * Control to an external agent; there is no internal task runner.
+ * Manifest stopWithTask=false so swiping the UI away does not stop listening.
+ * Exported for `adb shell am start-foreground-service` USB mode, guarded by
+ * INTERACT_ACROSS_USERS_FULL in the manifest.
  */
 class McpService : Service() {
     private val runtime get() = (application as MikaApp).mcp
@@ -28,10 +29,10 @@ class McpService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        TaskService.ensureChannels(this)
-        val applied = runCatching { McpModes.apply(intent?.action, runtime.settings, runtime.usb, runtime.relaySettings, runtime.tailscaleSettings) }
-            .onFailure { MikaLog.w("MikaMcp", "could not update computer access settings", it) }.isSuccess
-        // startForegroundService 之后必须尽快进前台,哪怕马上就要退出;系统不让进前台时就此退出,不让进程崩
+        ensureChannel(this)
+        val applied = runCatching {
+            McpModes.apply(intent?.action, runtime.settings, runtime.usb, runtime.relaySettings, runtime.tailscaleSettings)
+        }.onFailure { MikaLog.w("MikaMcp", "could not update computer access settings", it) }.isSuccess
         val foreground = enterForeground(
             NOTIFICATION_ID,
             onFailure = { MikaLog.w("MikaMcp", "computer access service could not enter the foreground", it) },
@@ -54,8 +55,13 @@ class McpService : Service() {
     }
 
     private fun notification(): Notification {
-        val open = TaskService.openApp(this)
-        return Notification.Builder(this, TaskService.CHANNEL_COMPUTER)
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL_COMPUTER)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(tr(R.string.mcp_notif_title))
             .setOngoing(true)
@@ -65,7 +71,20 @@ class McpService : Service() {
     }
 
     companion object {
-        /** 和任务通知(槽位编号、结果编号段)错开。 */
+        const val CHANNEL_COMPUTER = "computer_access"
         private const val NOTIFICATION_ID = 30_001
+
+        fun ensureChannel(context: Context) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (manager.getNotificationChannel(CHANNEL_COMPUTER) == null) {
+                manager.createNotificationChannel(
+                    NotificationChannel(
+                        CHANNEL_COMPUTER,
+                        tr(R.string.mcp_notif_title),
+                        NotificationManager.IMPORTANCE_LOW,
+                    ),
+                )
+            }
+        }
     }
 }

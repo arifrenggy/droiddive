@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_title">Hai, saya DroidDive</string>
-    <string name="welcome_lead">Asisten pribadi di ponsel Anda.\nBilang saja apa yang harus dikerjakan, dan saya selesaikan di latar belakang.</string>
-    <string name="welcome_note">Sebelum mulai: atur model dan aktifkan kontrol ponsel. Sekitar 3 menit.</string>
+    <string name="welcome_lead">Skydive untuk ponsel Android.\nAgen eksternal yang Anda hubungkan mengendalikan ponsel ini lewat MCP — tanpa model atau obrolan di dalam aplikasi ini.</string>
+    <string name="welcome_note">Sebelum mulai: siapkan kontrol ponsel, lalu hubungkan agen Anda di Hubungkan AI. Sekitar 3 menit.</string>
     <string name="welcome_start">Mulai</string>
-    <string name="welcome_apps">Pakai aplikasi</string>
+    <string name="welcome_apps">Kontrol background</string>
     <string name="welcome_apps_body">Mengetuk, mengetik, dan menggulir di layar latar belakang, sehingga layar Anda tetap bebas</string>
-    <string name="welcome_web">Jelajahi web</string>
-    <string name="welcome_web_body">Browser bawaan untuk membaca halaman, membandingkan harga, dan mencari informasi</string>
-    <string name="welcome_files">Olah berkas</string>
-    <string name="welcome_files_body">Spreadsheet, PDF, dan data, dihitung dan dirapikan di lingkungan terpisah</string>
-    <string name="welcome_schedule">Kerjakan sesuai jadwal</string>
-    <string name="welcome_schedule_body">Harian, mingguan, atau otomatis saat suatu kondisi terpenuhi</string>
+    <string name="welcome_web">Kontrol layar utama</string>
+    <string name="welcome_web_body">Menggerakkan layar Anda langsung untuk panduan; menyentuh layar menghentikannya</string>
+    <string name="welcome_files">Hubungkan agen Anda</string>
+    <string name="welcome_files_body">MCP lewat Tailscale, relay, LAN, atau USB, dengan token yang Anda kendalikan</string>
+    <string name="welcome_schedule">Keamanan dulu</string>
+    <string name="welcome_schedule_body">Aplikasi terlarang, konfirmasi untuk langkah berisiko, dan sakelar Direct Control</string>
     <string name="back">Kembali</string>
     <string name="hide">Sembunyikan</string>
     <string name="show">Tampilkan</string>

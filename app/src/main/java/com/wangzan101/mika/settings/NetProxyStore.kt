@@ -1,7 +1,6 @@
 package com.wangzan101.mika.settings
 
 import android.content.Context
-import com.wangzan101.mika.cap.web.WebProxy
 import com.wangzan101.mika.core.net.NetProxy
 import com.wangzan101.mika.core.net.ProxyAddress
 import com.wangzan101.mika.core.workspace.AtomicFiles
@@ -62,7 +61,7 @@ class NetProxyStore(
         fun get(context: Context): NetProxyStore = instance ?: synchronized(this) {
             instance ?: NetProxyStore(
                 File(context.applicationContext.filesDir, "settings"), KeystoreKeyCipher(KEY_ALIAS),
-                onChange = { NetProxy.shared.changed(); WebProxy.apply(context.applicationContext) },
+                onChange = { NetProxy.shared.changed() },
             ).also { store ->
                 instance = store
                 NetProxy.sharedSource = store::get

@@ -11,7 +11,6 @@ import com.wangzan101.mika.core.remote.RemoteAccess
 import com.wangzan101.mika.core.remote.RemoteActivity
 import com.wangzan101.mika.core.remote.RemoteHost
 import com.wangzan101.mika.core.remote.RemoteEndpoints
-import com.wangzan101.mika.core.remote.RemoteTaskLog
 import com.wangzan101.mika.core.remote.RelayClient
 import com.wangzan101.mika.core.remote.RelayGateway
 import com.wangzan101.mika.core.workspace.AtomicFiles
@@ -24,10 +23,6 @@ import kotlinx.coroutines.SupervisorJob
 import com.wangzan101.mika.core.mcp.McpUsb
 import com.wangzan101.mika.core.device.shell.HelperHandoff
 import com.wangzan101.mika.device.AndroidDeviceAccess
-import com.wangzan101.mika.core.remote.RemoteTasks
-import com.wangzan101.mika.core.remote.RunExportSource
-import com.wangzan101.mika.task.RemoteRunExport
-import com.wangzan101.mika.task.RemoteTaskHub
 import com.wangzan101.mika.settings.McpSettings
 import com.wangzan101.mika.settings.McpUsbSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,12 +45,9 @@ sealed interface McpServerState {
  * 由各自开关决定本地监听和出站连接;都关了就停止。三种方式的任务共用 [tasks] 和同一协议入口。
  */
 class McpRuntime(
-    private val context: Context, val settings: McpSettings, val usb: McpUsbSettings, private val tasks: RemoteTasks,
+    private val context: Context, val settings: McpSettings, val usb: McpUsbSettings,
     val device: AndroidDeviceAccess,
     val relaySettings: RelaySettings,
-    private val history: com.wangzan101.mika.core.remote.RemoteHistory? = null,
-    calls: com.wangzan101.mika.core.calls.PhoneCallPort? = null,
-    companion: com.wangzan101.mika.core.remote.RemoteCompanion? = null,
     oauthStore: com.wangzan101.mika.settings.RelayOAuthStore? = null,
     val tailscaleSettings: TailscaleSettings = TailscaleSettings(File(context.filesDir, "settings")),
 ) {
@@ -63,9 +55,6 @@ class McpRuntime(
     val state: StateFlow<McpServerState> = _state.asStateFlow()
     @Volatile private var host: RemoteHost? = null
     private var hostListen = McpModes.Listen.Off
-    private val records: RunExportSource? = (tasks as? RemoteTaskHub)?.let { hub -> RemoteRunExport(hub) { (context.applicationContext as com.wangzan101.mika.MikaApp).runRecords } }
-    /** 远程任务记录:电脑开的每个任务一条,「电脑连接」页里看。 */
-    val taskLog = RemoteTaskLog(File(context.filesDir, RemoteTaskLog.FILE))
     /**
      * 凭令牌连进来的 AI(名字、经哪条路、什么时候用过),「让 AI 用 Mika」里列出来,一个一个能移除。
      * 复制连接说明、配置时发给每个 AI 的令牌也在这,只存摘要;名字不是秘密,明文存。
@@ -342,7 +331,7 @@ class McpRuntime(
         fun clientConfig(url: String, token: String): String = """
             {
               "mcpServers": {
-                "mika": {
+                "droiddive": {
                   "type": "http",
                   "url": "$url",
                   "headers": { "Authorization": "Bearer $token" }

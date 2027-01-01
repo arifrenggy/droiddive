@@ -2,7 +2,7 @@ package com.wangzan101.mika.ui.components
 
 // 采样本地绘制层做折射：圆角边缘向内折射，RGB 取不同偏移；中心只做轻微放大。
 // hero 面（MikaGlass 的 GlassHeroMaterial）和更新页（UpdateGlassSurface）共用这一份 shader。
-internal const val GLASS_SHADER = """
+const val GLASS_SHADER = """
     uniform shader image;
     uniform float2 extent;
     uniform float4 lens;

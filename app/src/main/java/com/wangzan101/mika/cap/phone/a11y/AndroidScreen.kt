@@ -21,7 +21,7 @@ import com.wangzan101.mika.cap.phone.setup.ShellGrantHints
 import com.wangzan101.mika.cap.phone.shell.AsciiTextKeys
 import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.i18n.tr
-import com.wangzan101.mika.media.ShareableFile
+import com.wangzan101.mika.cap.phone.media.ShareableFile
 import com.wangzan101.mika.core.screen.uistate.APP_IN_USE_BY_OTHER_TASK
 import com.wangzan101.mika.core.screen.uistate.AppWait
 import com.wangzan101.mika.core.screen.uistate.AppCopy

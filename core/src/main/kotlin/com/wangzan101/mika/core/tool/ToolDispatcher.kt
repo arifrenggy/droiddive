@@ -1,25 +1,16 @@
 package com.wangzan101.mika.core.tool
 
-import com.wangzan101.mika.core.learn.knowledge.Link
-import com.wangzan101.mika.core.miniapp.PageValues
-import com.wangzan101.mika.core.learn.knowledge.KnowledgeEntry
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.CORE_SOURCE
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
-import com.wangzan101.mika.core.learn.knowledge.GuideCatalog
-import com.wangzan101.mika.core.learn.memory.Change
-import com.wangzan101.mika.core.learn.memory.UserUtterances
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.safety.gate.GateTarget
-import com.wangzan101.mika.core.run.SKIPPED_FOR_NEW_MESSAGE
-import com.wangzan101.mika.core.run.waitOrSteer
 import com.wangzan101.mika.core.safety.verify.Evidence
 import com.wangzan101.mika.core.screen.vision.ImageOps
 import com.wangzan101.mika.core.screen.vision.ModelImage
-import com.wangzan101.mika.core.screen.vision.VisionService
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -61,7 +52,7 @@ class ToolDispatcher internal constructor(
     private val evidenceLog = EvidenceLog()
     private val shots = Shots()
     internal val ctx = ToolContext(
-        config, evidenceLog, ToolIndex(tools), capabilities.firstNotNullOfOrNull { it.scripts }, shots,
+        config, evidenceLog, ToolIndex(tools), shots,
     )
     /** 有界面的能力(手机、网页)共用的那一层;界面上的事都经它。 */
     private val surfaces = surfaceLayer(ctx)
@@ -104,7 +95,7 @@ class ToolDispatcher internal constructor(
      * 返回展开了的组。
      */
     fun preload(task: String, previous: Collection<String>): List<String> {
-        val words = PageValues.plain(task)
+        val words = task
         return capabilities.filter { it.folds && (it.id in previous || it.preload(words)) }.map { it.id }.filter(::expand)
     }
 
@@ -125,18 +116,12 @@ class ToolDispatcher internal constructor(
     /** 改名前的工具名 → 现在的名字;读旧的个人技能、做法时用,调用旧名时提示新名。 */
     val legacy = LegacyNames(ctx.tools, formerPrefix, renamed, retired, moved)
 
-    /** 看图模型;为空(设置里没有能看图的模型)时不提供视觉类工具。 */
-    val vision: VisionService? get() = ctx.config.vision
     /** 主模型自己看得到图。 */
     val seesImages: Boolean get() = ctx.config.visionEnabled
     /** 写操作成功后等界面稳定再读一屏,把与上一屏的差异放进结果的 screen 字段。 */
     val inlineScreen: Boolean get() = ctx.config.inlineScreen
-    /** 用户本次说过的话,memory_save / memory_edit 的引文据此校验;AgentLoop 往里加。 */
-    val utterances: UserUtterances? get() = ctx.config.utterances
     private val imageOps: ImageOps? get() = ctx.config.imageOps
 
-    /** 给循环拼「可用渠道」行用(看技能有没有网页做法)。 */
-    internal val skillCatalog: GuideCatalog? get() = ctx.config.skills
     /** 最近在用的那个有界面的能力的 id;任务开始时是第一个(手机)。 */
     val surface: String get() = surfaces.current
 
@@ -144,7 +129,7 @@ class ToolDispatcher internal constructor(
     suspend fun placeMode(): String? = surfaces.mode()
 
     /** 本任务提供跑技能脚本的工具(参考资料的附注按它写)。 */
-    fun scriptsOffered(): Boolean = ctx.scripts?.offered() == true
+    fun scriptsOffered(): Boolean = false
 
     /**
      * 系统提示词里各能力与核心的段落,按发给模型的同一份工具列表 [specs] 判断有没有;收着的能力组只在展开后才有自己的段落。
@@ -347,7 +332,6 @@ class ToolDispatcher internal constructor(
             return withGroup(current) {
                 val a = args ?: return@withGroup result
                 executed++
-                local.memorySearchCandidates()?.let(ctx::noteMemorySearch)
                 finishTool(current, a, result, local.pacedWaitMs, local.idleScrolls, local.mcpConnector)
             }
         }
@@ -396,8 +380,7 @@ class ToolDispatcher internal constructor(
     }
 
     private suspend fun invokeTool(tool: AgentTool, args: Args, ctx: ToolContext): ToolExecution = try {
-        if (!tool.yieldsToSteer) tool.execute(args, ctx)
-        else waitOrSteer { tool.execute(args, ctx) } ?: failCode(SKIPPED_FOR_NEW_MESSAGE)
+        tool.execute(args, ctx)
     } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
         throw e
     } catch (e: ArgError) {
@@ -568,19 +551,6 @@ class ToolDispatcher internal constructor(
     fun linkAllowed(action: String?, uri: String?, pkg: String?): Boolean =
         LinkPolicy.check(action, uri, pkg) == null && (action != null || ctx.linkListed(uri, pkg))
 
-    /** 循环把带链接的参考资料交给模型时登记这些链接。 */
-    fun allowLinks(links: List<Link>) {
-        links.forEach { ctx.allowedLinks += it.uri to it.packageName }
-    }
-
-    /** 同上,一整份参考资料:逐字列出的链接,加上这个 App 自家站点上的网页链接(由它的包打开)。 */
-    fun allowLinks(e: KnowledgeEntry) {
-        allowLinks(e.links)
-        e.packages.forEach { p -> e.webDomains.forEach { d -> ctx.linkSites += p to d } }
-    }
-
-    /** 本次任务里 memory_save / memory_edit 写下的(结果卡片显示变更并可撤销)。 */
-    val savedChanges: List<Change> get() = ctx.savedChanges
 
     private companion object {
         /** 展开了一组时结果里说明的那个字段。 */

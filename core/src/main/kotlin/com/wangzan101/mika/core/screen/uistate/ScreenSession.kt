@@ -18,8 +18,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.roundToInt
 import com.wangzan101.mika.core.screen.vision.LocateRegistry
-import com.wangzan101.mika.core.screen.vision.Locator
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.observation.InputHints
 import com.wangzan101.mika.core.screen.observation.Look
 import com.wangzan101.mika.core.screen.observation.ObsKind
@@ -69,7 +67,6 @@ internal class ScreenSession(
     /** 最近一次读到的界面文字(几块屏共用);动作之后读到的和它一样就不再记一遍。 */
     private val lastRead: () -> String?,
     val shots: Shots,
-    vision: VisionService? = null,
     private val adaptiveVision: Boolean = false,
 ) {
     /** 手机模型结果不按元素数量截断;网页仍沿用自己的输出预算。 */
@@ -103,7 +100,6 @@ internal class ScreenSession(
     val locatedInfo = mutableMapOf<String, Located>()
     /** 上次写操作之后看过 describe:这期间的坐标点击按看图得来的点对待。 */
     var described = false
-    val locator = vision?.let { Locator(screen, it, located, surface.family) }
 
     fun clearLocated() { located.clear(); locatedInfo.clear(); described = false }
 

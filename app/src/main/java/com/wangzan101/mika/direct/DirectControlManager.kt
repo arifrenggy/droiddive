@@ -123,10 +123,6 @@ class DirectControlManager(
                 }
                 it.lastUsedAt = System.currentTimeMillis(); return statusLocked(reused = true)
             }
-            // One seat: never share the phone with a running Mika agent task.
-            if (app.taskState.runs.value.any { it.displayId.value >= 0 }) {
-                throw RemoteToolError("A Mika agent task is using the phone display right now. Wait for it to finish, then call direct_open again.")
-            }
             session = if (wanted == MODE_MAIN) buildMainSession() else buildSession()
             scheduleIdleClose()
             MikaLog.i(TAG, "direct session opened")
@@ -148,9 +144,6 @@ class DirectControlManager(
         if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
         val s = lock.withLock {
             session ?: run {
-                if (app.taskState.runs.value.any { it.displayId.value >= 0 }) {
-                    throw RemoteToolError("A Mika agent task is using the phone display right now. Wait for it to finish, then retry.")
-                }
                 buildSession().also { session = it; scheduleIdleClose() }
             }
         }
@@ -261,7 +254,7 @@ class DirectControlManager(
             }
             val androidScreen = AndroidScreen(
                 a11y, shell, display,
-                checkOtherTasks = true,
+                checkOtherTasks = false,
                 typing = { pkg -> pace.of(pkg).typing() },
                 appAccess = app.appAccess,
             )
@@ -293,8 +286,8 @@ class DirectControlManager(
             )
             val dispatcher = toolDispatcher(
                 accessedPhone,
-                visionEnabled = false,
-                stableRefs = true, inlineScreen = true, adaptiveVision = false,
+                visionEnabled = true,
+                stableRefs = true, inlineScreen = true, adaptiveVision = true,
                 appPacing = { pace.appPacing() },
                 appTempo = { pace.of(it).tempo },
                 appCapped = { pace.capped(it) },

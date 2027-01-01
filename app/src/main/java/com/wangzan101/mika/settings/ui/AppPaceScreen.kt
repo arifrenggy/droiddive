@@ -37,9 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.cap.phone.a11y.launchableApps
 import com.wangzan101.mika.core.cap.phone.OperatingPace
-import com.wangzan101.mika.proactive.LazyPage
-import com.wangzan101.mika.proactive.card
-import com.wangzan101.mika.proactive.label
+import com.wangzan101.mika.ui.components.LazyPage
+import com.wangzan101.mika.ui.components.card
+import com.wangzan101.mika.ui.components.label
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.ui.components.AppIcon
 import com.wangzan101.mika.ui.components.LoadingNote

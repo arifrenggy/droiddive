@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.remote
 
+enum class RemoteTransport { Usb, Network, Relay }
+
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -3,7 +3,6 @@ package com.wangzan101.mika.core.capability
 import com.wangzan101.mika.core.screen.uistate.ScreenFamily
 import com.wangzan101.mika.core.screen.uistate.Surface
 import com.wangzan101.mika.core.safety.guard.OffScreenGuard
-import com.wangzan101.mika.core.learn.knowledge.BundledScripts
 import com.wangzan101.mika.core.screen.observation.Look
 import com.wangzan101.mika.core.tool.AgentTool
 import com.wangzan101.mika.core.tool.ToolContext
@@ -84,7 +83,6 @@ internal interface Capability : PromptSections {
     val surface: Surface? get() = null
 
     /** 能跑技能脚本时给出。 */
-    val scripts: BundledScripts? get() = null
 
     /** 本任务开始:把工具要用的端口与状态放进工具上下文。 */
     fun onTaskStart(ctx: ToolContext) {}

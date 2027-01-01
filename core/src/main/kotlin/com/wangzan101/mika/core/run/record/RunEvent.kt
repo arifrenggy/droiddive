@@ -3,7 +3,6 @@ package com.wangzan101.mika.core.run.record
 import com.wangzan101.mika.core.learn.replay.Anchors
 import com.wangzan101.mika.core.learn.replay.Selector
 import com.wangzan101.mika.core.model.takeWhole
-import com.wangzan101.mika.core.model.usage.TaskCost
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -284,7 +283,6 @@ sealed interface RunEvent {
         override val atMs: Long, val calls: Int, val unreported: Int, val inputTokens: Long, val outputTokens: Long, val cachedTokens: Long,
         val httpCalls: Int? = null, val httpUnreported: Int? = null,
         /** 费用估算(见 [com.wangzan101.mika.core.model.usage.RunCost]);旧记录里叫 deepSeekCost,照旧读出。 */
-        @kotlinx.serialization.json.JsonNames("deepSeekCost") val cost: TaskCost? = null,
     ) : RunEvent
 
     /**

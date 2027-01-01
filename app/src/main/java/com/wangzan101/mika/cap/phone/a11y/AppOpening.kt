@@ -8,7 +8,7 @@ import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.AppWait
 import com.wangzan101.mika.core.screen.uistate.LaunchChooser
 import com.wangzan101.mika.cap.phone.shell.ShellService
-import com.wangzan101.mika.media.ShareableFile
+import com.wangzan101.mika.cap.phone.media.ShareableFile
 import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

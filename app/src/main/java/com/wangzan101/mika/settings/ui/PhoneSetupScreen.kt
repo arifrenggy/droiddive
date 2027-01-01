@@ -110,7 +110,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.wangzan101.mika.settings.ui.models.refresh
 import com.wangzan101.mika.setup.ui.Onboarding
 import com.wangzan101.mika.setup.ui.OnboardingStep
 import com.wangzan101.mika.ui.DiagnosticsSheet
@@ -350,8 +349,6 @@ fun PhoneSetupScreen(status: SystemStatus, repair: Boolean, onFix: (Fix) -> Unit
         },
         onAllowNotifications = { onFix(Fix.AllowNotifications) },
         onOpenPairingChannel = { onFix(Fix.OpenPairingChannel) },
-        headsUpLowered = status.notificationsAllowed && (status.attentionLowered || status.resultLowered),
-        onOpenHeadsUp = { onFix(if (status.attentionLowered) Fix.OpenAttentionChannel else Fix.OpenResultChannel) },
         onConfirmStep = { step ->
             if (step == SetupStep.Accessibility) confirmAccessibility()
             else { confirmed = confirmed + step; revisit = null }

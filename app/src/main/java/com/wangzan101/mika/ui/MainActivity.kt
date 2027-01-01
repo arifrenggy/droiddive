@@ -31,11 +31,10 @@ import androidx.lifecycle.lifecycleScope
 import com.wangzan101.mika.BuildConfig
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
-import com.wangzan101.mika.about.AboutCopy
+import com.wangzan101.mika.about.ui.AboutCopy
 import com.wangzan101.mika.about.Diagnostics
 import com.wangzan101.mika.about.DiagnosticsCollector
 import com.wangzan101.mika.about.MikaLinks
-import com.wangzan101.mika.about.QrImage
 import com.wangzan101.mika.about.ui.AboutScreen
 import com.wangzan101.mika.about.ui.LicensesScreen
 import com.wangzan101.mika.about.ui.UpdateMirrorsScreen
@@ -45,14 +44,12 @@ import com.wangzan101.mika.cap.phone.setup.DeveloperSettings
 import com.wangzan101.mika.cap.phone.setup.PairingNotifier
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.i18n.AppLanguage
-import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.SystemStatusMonitor
 import com.wangzan101.mika.settings.ui.Fix
 import com.wangzan101.mika.settings.ui.PhoneSetupScreen
 import com.wangzan101.mika.settings.ui.SettingsPage
 import com.wangzan101.mika.settings.ui.SettingsScreen
 import com.wangzan101.mika.setup.ui.WelcomeScreen
-import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.ui.components.KeyboardDismissArea
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.animationsOff
@@ -83,13 +80,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         monitor = SystemStatusMonitor(this, PhoneServices.of(this).shellControl)
-        val store = ProviderStore.get(this)
         setContent {
             val dark = appearanceDark()
             LaunchedEffect(dark) { systemBarsFor(dark) }
             MikaTheme(dark = dark, reduceMotion = animationsOff(this)) {
                 KeyboardDismissArea(Modifier.fillMaxSize()) {
-                    MikaRoot(store, monitor, ::perform)
+                    MikaRoot(monitor, ::perform)
                 }
             }
         }
@@ -133,10 +129,7 @@ class MainActivity : ComponentActivity() {
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 if (needsGrant) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else openNotificationSettings()
             }
-            Fix.OpenAttentionChannel -> openChannelSettings(TaskService.CHANNEL_ATTENTION)
-            Fix.OpenResultChannel -> openChannelSettings(TaskService.CHANNEL_RESULT)
             Fix.OpenPairingChannel -> openChannelSettings(PairingNotifier.ensureChannel(this).id)
-            Fix.AddModel -> Unit
             Fix.OpenPhoneSetup, Fix.OpenPhoneHelper, Fix.RepairPhoneHelper -> Unit
             Fix.RetryPhoneHelper -> phone.pairing.scope.launch {
                 phone.sharedShell.reconnect()
@@ -178,14 +171,6 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val EXTRA_OPEN_CONVERSATION = "open_conversation"
-        const val EXTRA_DRAFT_TEXT = "draft_text"
-        const val EXTRA_OPEN_CALLS = "open_calls"
-        const val EXTRA_CALL_HISTORY_ID = "call_history_id"
-        const val EXTRA_OPEN_CALL_STANDBY = "open_call_standby"
-        const val EXTRA_OPEN_TEACH = "open_teach"
-        const val EXTRA_TEACH_GOAL = "teach_goal"
-        const val EXTRA_OPEN_VOICE_CALL = "open_voice_call"
         private const val TAG = "MikaMain"
 
         @Volatile var foreground: Boolean = false
@@ -225,7 +210,6 @@ internal fun <T> firstThatStarts(candidates: List<T>, start: (T) -> Boolean): Bo
 
 @Composable
 private fun MikaRoot(
-    store: ProviderStore,
     monitor: SystemStatusMonitor,
     activityFix: (Fix) -> Unit,
 ) {
@@ -277,8 +261,7 @@ private fun MikaRoot(
                 Route.Welcome -> WelcomeScreen { nav.reset() }
                 Route.PhoneSetup -> PhoneSetupScreen(status, setupRepair, onFix) { back() }
                 Route.Settings -> SettingsScreen(
-                    store, status, Build.VERSION.RELEASE, onFix, onBack = back,
-                    onOpenModels = {},
+                    status, Build.VERSION.RELEASE, onFix, onBack = back,
                     updateVersion = updateState.update?.version,
                     onOpenAbout = { nav.push(Route.About) },
                     openPage = settingsOpen,
@@ -300,7 +283,6 @@ private fun MikaRoot(
                     onOpenMirrors = { nav.push(Route.UpdateMirrors) },
                     onOpenUrl = { openInBrowser(context, it) },
                     onOpenRepo = { openGitHub(context, MikaLinks.REPO) },
-                    onSaveQr = { QrImage.saveToPictures(context) },
                     onOpenLicense = { nav.push(Route.License) },
                     onBack = back,
                     diagnostics = { Diagnostics.render(DiagnosticsCollector.collect(context, status)) },

@@ -16,7 +16,6 @@ import com.wangzan101.mika.core.tool.Verb
 import com.wangzan101.mika.core.tool.fail
 import com.wangzan101.mika.core.tool.okObj
 import com.wangzan101.mika.core.tool.str
-import com.wangzan101.mika.core.workspace.SandboxError
 import com.wangzan101.mika.core.screen.uistate.screenText
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.JsonObject
@@ -53,7 +52,7 @@ internal class Screenshot(f: ScreenFamily) : ScreenTool(f, "screenshot") {
     override val label = "截图"
     override val risk = Risk.Read
     override val def by lazy { ToolDef(name, describe(), mapOf(
-        "savePath" to str("Optional new PNG path under /workspace. Save the screenshot there, then use share_file to give it to the user."))) }
+        "savePath" to str("Optional path to save the PNG screenshot."))) }
 
     override fun usable(ctx: ToolContext) = ctx.config.visionEnabled || ctx.config.saveScreenshot != null
     override fun readOnly(args: JsonObject) = "savePath" !in args
@@ -61,7 +60,7 @@ internal class Screenshot(f: ScreenFamily) : ScreenTool(f, "screenshot") {
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
         val savePath = a.str("savePath", max = 4096)
         if (savePath == null && !ctx.config.visionEnabled)
-            return fail("save_path_required", "This model cannot view images. Set savePath to a new .png path under /workspace to capture a screenshot for the user.")
+            return fail("save_path_required", "Set savePath to capture a screenshot to a file.")
         if (savePath != null && ctx.config.saveScreenshot == null)
             return fail("screenshot_save_unavailable", "Saving screenshots is not available for this task.")
         val screen = ctx.screen
@@ -80,7 +79,7 @@ internal class Screenshot(f: ScreenFamily) : ScreenTool(f, "screenshot") {
         // Recheck before writing a persistent image if the screen changed during capture.
         if (savePath != null && screen.isProtected()) return fail("protected_content", HINT_PROTECTED)
         val saved = if (savePath == null) null else try { ctx.config.saveScreenshot!!.invoke(savePath, png) }
-            catch (e: SandboxError) { return fail(e.code, e.message ?: e.code, e.recoverable) }
+            catch (e: Exception) { return fail("screenshot_save_failed", e.message ?: "screenshot save failed") }
         val s = ctx.lastSnapshot
         val shots = ctx.shots
         // 和读屏一样登记进回看,旧图被裁掉后还能按 screenshotId 找回;付款页的图不留
@@ -88,7 +87,7 @@ internal class Screenshot(f: ScreenFamily) : ScreenTool(f, "screenshot") {
         shots.remember(Recall(shotId, ctx.currentStep, s?.packageName, png, s?.let(::screenText).orEmpty()))
         return ToolExecution(okObj {
             s?.let { put("width", it.width); put("height", it.height) }; put("screenshotId", shotId)
-            saved?.let { put("path", it); put("size", png.size); put("hint", "Use share_file with this path to deliver the screenshot to the user.") }
+            saved?.let { put("path", it); put("size", png.size); put("hint", "Screenshot saved to the given path.") }
         }, image = png.takeIf { ctx.config.visionEnabled }, imageIds = if (ctx.config.visionEnabled) listOf(shotId) else emptyList(),
             followUpTools = if (saved == null) emptyList() else listOf(Verb.ShareFile))
     }

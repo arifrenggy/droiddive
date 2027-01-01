@@ -2,7 +2,6 @@ package com.wangzan101.mika.cap.phone.shell
 
 import com.wangzan101.mika.diag.MikaLog
 import android.os.Bundle
-import com.wangzan101.mika.cap.OutputCollector
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import com.wangzan101.mika.cap.phone.shell.ShellService.Companion.TAG

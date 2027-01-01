@@ -1,7 +1,7 @@
 package com.wangzan101.mika.cap.phone.setup
 
-import com.wangzan101.mika.cap.drainBounded
-import com.wangzan101.mika.cap.onDaemonThread
+import com.wangzan101.mika.cap.phone.shell.drainBounded
+import com.wangzan101.mika.cap.phone.shell.onDaemonThread
 import com.wangzan101.mika.core.device.shell.SuAnswer
 import com.wangzan101.mika.core.device.shell.SuProbe
 import java.io.File

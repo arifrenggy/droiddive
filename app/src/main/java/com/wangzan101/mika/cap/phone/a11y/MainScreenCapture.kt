@@ -9,7 +9,7 @@ import com.wangzan101.mika.core.screen.uistate.normalize
 import com.wangzan101.mika.core.screen.user.CapturedScreen
 import com.wangzan101.mika.core.screen.user.UserScreen
 import com.wangzan101.mika.core.screen.user.UserScreenText
-import com.wangzan101.mika.media.BitmapImageOps
+import com.wangzan101.mika.cap.phone.media.isMostlyBlack
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,7 +79,7 @@ internal object MainScreenCapture {
                 try {
                     val jpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
                     // 安卓 12 以前防截屏的窗口截出来是黑的:屏上有 App 窗口而画面几乎全黑就当作截不到,不发黑图
-                    if (read?.anyAppWindow != false && BitmapImageOps.isMostlyBlack(jpeg)) {
+                    if (read?.anyAppWindow != false && isMostlyBlack(jpeg)) {
                         return@withContext Result.Captured(CapturedScreen(null, UserScreen("", now, pkg, label, blocked = true)))
                     }
                     val snap = read?.let { snapshotOf(it, bmp.width, bmp.height) }

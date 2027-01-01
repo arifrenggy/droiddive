@@ -15,7 +15,6 @@ import com.wangzan101.mika.core.device.shell.RepairOutcome
 import com.wangzan101.mika.core.device.shell.SetupInputs
 import com.wangzan101.mika.core.device.shell.SetupStep
 import com.wangzan101.mika.settings.AccessibilityState
-import com.wangzan101.mika.settings.ChatGptSignInFailureRecord
 import java.net.URI
 
 /**
@@ -30,11 +29,7 @@ data class DiagnosticsSnapshot(
     val setup: SetupInputs,
     val phone: Phone,
     val recovery: Recovery,
-    val models: Models,
-    val runs: List<Run>,
     val update: Update,
-    /** 语音转文字:选了什么、手机自带识别的情况;旧的调用处不给就不写这一段。 */
-    val speech: Speech? = null,
     /** 最近的崩溃记录(Mika 自己记的和系统记下的退出),新的在前。 */
     val crashes: List<Crash> = emptyList(),
     /** 这次进程起来时是不是因为连着崩跳过了自动拉起。 */
@@ -55,8 +50,6 @@ data class DiagnosticsSnapshot(
         val androidRelease: String,
         val sdk: Int,
         val abis: List<String>,
-        /** 沙箱(运行环境)的状态:不支持时写原因。 */
-        val sandbox: String,
         /** 系统皮肤与版本,见 [com.wangzan101.mika.core.device.DeviceProfile.rom]。 */
         val rom: String? = null,
     )
@@ -68,7 +61,6 @@ data class DiagnosticsSnapshot(
         val connect: ConnectCandidates?,
         /** 系统里已有的配对码通知频道(id 到重要程度);一个都没建为空。是否可用以 [SetupInputs.pairingChannel] 为准。 */
         val pairingChannels: Map<String, Int>,
-        val attentionChannelImportance: Int?,
         val wifiConnected: Boolean?,
         /** 最近一次配对或连接失败的原文(渲染时脱敏)。 */
         val lastError: String?,
@@ -79,8 +71,6 @@ data class DiagnosticsSnapshot(
         val appCopies: String? = null,
         /** 配对钥匙在这个进程里的状况(没用过、读回、新建、读不出及原因);读不到为 null。 */
         val adbKey: String? = null,
-        /** 这个进程里最近一次任务结束时 Mika 屏上的 App 留下、关掉了几个(只有个数,不列包名);还没有过为 null。 */
-        val appsAfterTask: String? = null,
         /** 最近启动助手到达的固定阶段;这次进程还没启动过为 null。 */
         val helperLaunchStage: String? = null,
         /** 本次启动尝试的 Binder 交接拒绝;NotShell 只带固定调用方类别,没有具体 UID。 */
@@ -107,42 +97,6 @@ data class DiagnosticsSnapshot(
         val autoOnBlocked: String? = null,
     )
 
-    data class Models(
-        val providers: List<Provider>,
-        val main: RoleModel?,
-        val vision: RoleModel?,
-        val light: RoleModel?,
-        val chatGptSignedIn: Boolean,
-        /** 这次运行以来最近一次用 ChatGPT 登录失败(说明已脱敏);没有为 null。 */
-        val chatGptLastFailure: ChatGptSignInFailureRecord? = null,
-        /** 账号登录(xAI)最近一次登录失败;没有为 null。 */
-        val accountLastFailure: ChatGptSignInFailureRecord? = null,
-    )
-
-    /** 一个服务商:接口类型、地址(只取主机名)、列过几个模型(没列过为 null)。 */
-    data class Provider(val kind: String, val baseUrl: String, val listedModels: Int?)
-
-    data class RoleModel(val model: String, val baseUrl: String)
-
-    /** 一次运行:开始时间、结局、失败的类别(不是原话)、走了几步、用的模型。 */
-    data class Run(val startedAtMs: Long, val outcome: String, val failKind: String?, val judged: String?, val steps: Int, val model: String?)
-
-    data class Update(val status: String, val latest: String?, val available: String?)
-
-    /**
-     * [choice] 是用户的选择(auto、system、off,或服务商模型「模型 @ 地址」);[systemAvailable]、[onDevice] 是系统说的能力,
-     * [silent] 是记成了不响应;[remembered] 是点名试通过的识别服务;[services] 是手机上登记的识别服务,每个一行
-     * (带着它所在的应用有没有录音权限);[defaultService] 是系统设的默认识别服务(没设、读不出来为 null)。
-     */
-    data class Speech(
-        val choice: String,
-        val systemAvailable: Boolean,
-        val onDevice: Boolean,
-        val silent: Boolean,
-        val remembered: String?,
-        val services: List<String>,
-        val defaultService: String? = null,
-    )
 }
 
 /** 把 [DiagnosticsSnapshot] 写成一段纯文本:分段顺序固定,英文键,发到微信或 GitHub 都好读。最后整段再过一遍脱敏。 */
@@ -164,7 +118,6 @@ object Diagnostics {
         line("android", "${d.androidRelease} (SDK ${d.sdk})")
         d.rom?.let { line("rom", it) }
         line("abi", d.abis.joinToString(", ").ifEmpty { "unknown" })
-        line("arm64 sandbox", if ("arm64-v8a" in d.abis) "supported (${d.sandbox})" else "not supported (${d.sandbox})")
 
         section("Phone control")
         phone(s)
@@ -187,43 +140,6 @@ object Diagnostics {
         }
         r.autoOnBlocked?.let { line("auto wireless debugging stopped", it.takeWhole(MAX_ERROR)) }
         line("accessibility on start", r.lastA11yLoss?.let { "${it.loss.name.lowercase()} ${ago(s.generatedAtMs - it.atMs)}" } ?: "ok")
-
-        section("Models")
-        val m = s.models
-        line("providers", if (m.providers.isEmpty()) "none" else "${m.providers.size}")
-        m.providers.forEach { p -> appendLine("- ${p.kind} ${host(p.baseUrl)}" + (p.listedModels?.let { " ($it models listed)" } ?: "")) }
-        line("main", m.main?.let(::role) ?: "not set")
-        line("vision", m.vision?.let(::role) ?: "off")
-        line("light", m.light?.let(::role) ?: "off")
-        line("ChatGPT sign-in", yes(m.chatGptSignedIn))
-        m.chatGptLastFailure?.let { f ->
-            line("ChatGPT last sign-in failure", "${ago(s.generatedAtMs - f.atMs)}: ${f.kind}" +
-                (f.code?.let { " (code $it)" } ?: "") + f.detail.takeIf { it.isNotBlank() }?.let { " — ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
-        }
-        m.accountLastFailure?.let { f ->
-            line("account last sign-in failure", "${ago(s.generatedAtMs - f.atMs)}: ${f.kind}" +
-                (f.code?.let { " (code $it)" } ?: "") + f.detail.takeIf { it.isNotBlank() }?.let { " — ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
-        }
-
-        s.speech?.let { v ->
-            section("Speech")
-            line("speech to text", v.choice)
-            line("built-in recognition", if (!v.systemAvailable) "none" else "present" + (if (v.onDevice) ", on-device" else "") + (if (v.silent) ", marked no response" else ""))
-            v.remembered?.let { line("recognition service used", it) }
-            line("default recognition service", v.defaultService ?: "not set")
-            line("recognition services", if (v.services.isEmpty()) "none" else "${v.services.size}")
-            v.services.forEach { appendLine("- $it") }
-        }
-
-        section("Recent runs")
-        if (s.runs.isEmpty()) appendLine("none")
-        s.runs.forEach { run ->
-            appendLine(
-                "- ${ago(s.generatedAtMs - run.startedAtMs)}: ${run.outcome}" +
-                    (run.failKind?.let { " ($it)" } ?: "") + (run.judged?.let { ", judged $it" } ?: "") +
-                    ", ${run.steps} steps" + (run.model?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""),
-            )
-        }
 
         section("Crashes")
         line("crash loop on start", if (s.crashLoop) "yes, background auto start skipped" else "no")
@@ -294,7 +210,6 @@ object Diagnostics {
         line("pairing channel", "${i.pairingChannel} (" +
             (if (p.pairingChannels.isEmpty()) "not created" else p.pairingChannels.entries.joinToString(", ") { "${it.key}=${importance(it.value)}" }) + ")")
         view.notifyIssue?.let { line("pairing notification issue", it.name) }
-        line("attention channel", importance(p.attentionChannelImportance))
         line("Wi-Fi", when (p.wifiConnected) { true -> "connected"; false -> "not connected"; null -> "unknown" })
         line("last error", p.lastError?.takeIf { it.isNotBlank() }?.takeWhole(MAX_ERROR) ?: "none")
         line("helper launch stage", p.helperLaunchStage ?: "not tried in this session")
@@ -302,7 +217,6 @@ object Diagnostics {
         p.keyInjection?.let { line("key injection", it) }
         line("adb key status", p.adbKey ?: "unknown")
         line("app copies", p.appCopies ?: "unknown")
-        p.appsAfterTask?.let { line("apps after task", it) }
     }
 
     private fun StringBuilder.section(name: String) {
@@ -331,7 +245,6 @@ object Diagnostics {
     private fun consent(r: RecoveryConsent, c: RecoveryCapability) =
         (if (r.wants(c)) "on" else "off by user") + ", " + (if (r.isApplied(c)) "applied" else "not applied")
 
-    private fun role(r: DiagnosticsSnapshot.RoleModel) = "${r.model} @ ${host(r.baseUrl)}"
 
     /** 地址只留主机名(路径、查询里可能有别的东西);解析不了就不写。 */
     fun host(url: String): String = runCatching { URI(url.trim()).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: "(unparsed host)"

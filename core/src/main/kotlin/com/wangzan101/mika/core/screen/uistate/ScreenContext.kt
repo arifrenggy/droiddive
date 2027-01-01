@@ -13,7 +13,6 @@ import com.wangzan101.mika.core.tool.refExpired
 import com.wangzan101.mika.core.tool.okObj
 import com.wangzan101.mika.core.tool.switchHint
 import com.wangzan101.mika.core.screen.vision.LocateRegistry
-import com.wangzan101.mika.core.screen.vision.Locator
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject

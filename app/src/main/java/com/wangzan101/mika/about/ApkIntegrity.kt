@@ -1,6 +1,5 @@
 package com.wangzan101.mika.about
 
-import com.wangzan101.mika.download.DownloadUrls
 import java.io.File
 import java.security.MessageDigest
 
