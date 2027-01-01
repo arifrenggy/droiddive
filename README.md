@@ -1,7 +1,5 @@
 # DroidDive
 
-**DroidDive adalah alternatif Skydive untuk ponsel Android.**
-
 **Alternatif Skydive untuk ponsel Android: tangan untuk agen AI Anda — beri perintah, dan pekerjaan selesai di latar belakang, atau langsung di layar Anda.**
 
 DroidDive membuka ponsel Android untuk agen AI eksternal melalui
@@ -201,7 +199,7 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko
   wizard-nya — pairing **wireless debugging** satu kali agar helper ponsel bisa
   berjalan dengan identitas shell (inilah yang memungkinkan layar virtual dan
   injeksi sentuhan tanpa root), aktifkan **Accessibility**, dan di ponsel
-  Xiaomi/Redmi/POCO aktifkan juga **Debugging USB (Setelan keamanan)** di Opsi
+  beberapa merek ponsel juga perlu mengaktifkan **Debugging USB (Setelan keamanan)** di Opsi
   pengembang. Jalankan **Pemeriksaan kompatibilitas** untuk memastikan semuanya
   berfungsi. Setelah pairing, helper berjalan lokal dan tidak membutuhkan Wi-Fi.
 
