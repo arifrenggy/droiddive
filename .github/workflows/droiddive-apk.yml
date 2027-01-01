@@ -17,7 +17,7 @@ on:
       - ".github/workflows/droiddive-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,6 +32,27 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Publish sandbox rootfs release asset (idempotent)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          src="app/src/main/assets/runtime/rootfs.tar.xz"
+          if [ ! -f "$src" ]; then echo "rootfs tidak ada di repo (sudah jadi unduhan), lewati"; exit 0; fi
+          ver=$(grep -o 'VERSION = "[^"]*"' app/src/main/java/com/wangzan101/mika/cap/sandbox/BundledRuntime.kt | cut -d'"' -f2)
+          tag="rootfs-$ver"
+          echo "rootfs version=$ver tag=$tag sha256=$(sha256sum "$src" | cut -d' ' -f1) bytes=$(stat -c%s "$src")"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $tag sudah ada"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Sandbox rootfs $ver" --notes "Runtime sandbox DroidDive (Python/Node/shell), diunduh aplikasi saat sandbox pertama dipakai dan diverifikasi SHA-256 tertanam." --target "$GITHUB_SHA"
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'rootfs.tar.xz'; then
+            echo "asset rootfs.tar.xz sudah ada"
+          else
+            gh release upload "$tag" "$src" --repo "$GITHUB_REPOSITORY"
+          fi
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -86,6 +107,23 @@ jobs:
             printf '%s\n' 'Artifact universal hanya cadangan untuk perangkat lain, tidak perlu didownload.'
             printf '%s\n' 'Package: com.droiddive.id, versi 0.0.1. Install berdampingan; setup ulang phone control dan Direct Control.'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Measure APK size per component
+        shell: bash
+        run: |
+          python3 - <<'PYEOF'
+          import glob,zipfile,os
+          for apk in sorted(glob.glob("dist/arm64-v8a/*.apk")):
+              z=zipfile.ZipFile(apk); groups={}
+              for i in z.infolist():
+                  g=i.filename.split("/")[0] if "/" in i.filename else i.filename
+                  if i.filename.endswith(".dex"): g="dex"
+                  a,b=groups.get(g,(0,0)); groups[g]=(a+i.compress_size,b+i.file_size)
+              print(f"APK_SIZE {apk} bytes={os.path.getsize(apk)} mb={os.path.getsize(apk)/1e6:.2f}")
+              for g,(c,u) in sorted(groups.items(),key=lambda x:-x[1][0]):
+                  print(f"APK_PART {g} compressed_mb={c/1e6:.2f} uncompressed_mb={u/1e6:.2f}")
+              for i in sorted(z.infolist(),key=lambda x:-x.compress_size)[:12]:
+                  print(f"APK_TOP {i.filename} compressed_mb={i.compress_size/1e6:.2f} uncompressed_mb={i.file_size/1e6:.2f} method={i.compress_type}")
+          PYEOF
       - name: Upload DroidDive APK (arm64-v8a saja)
         uses: actions/upload-artifact@v7
         with:
