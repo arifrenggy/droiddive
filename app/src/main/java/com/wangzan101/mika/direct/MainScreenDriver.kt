@@ -111,6 +111,43 @@ class MainScreenDriver(private val app: MikaApp) {
     }
     fun say(text: String): JsonObject { showPill(text); return ok("subtitle shown") }
 
+    private var panelWin: OverlayWindow? = null
+
+    /** Reflex Study/Panel pattern: a click-through info card pinned near the bottom. */
+    fun panel(action: String, title: String, body: String): JsonObject {
+        if (action == "hide") {
+            Handler(Looper.getMainLooper()).post { panelWin?.close(); panelWin = null }
+            return ok("panel hidden")
+        }
+        Handler(Looper.getMainLooper()).post {
+            val service = ScreenAccessibility.instance.value ?: return@post
+            panelWin?.close()
+            val bottom = (96 * metrics.density).toInt()
+            panelWin = service.overlays().open(
+                OverlayPlacement(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, y = bottom),
+                touchable = false,
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier
+                        .background(Color(0xF2111111), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFF333333), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    if (title.isNotBlank()) BasicText(
+                        title.take(80),
+                        style = TextStyle(color = Color.White, fontSize = 15.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    )
+                    if (body.isNotBlank()) BasicText(
+                        body.take(600),
+                        style = TextStyle(color = Color(0xFFDDDDDD), fontSize = 13.sp),
+                    )
+                }
+            }
+        }
+        return ok("panel shown")
+    }
+
     private var inkMarker: OverlayWindow? = null
     private var inkLabel: OverlayWindow? = null
     private var ripple: OverlayWindow? = null
@@ -183,6 +220,7 @@ class MainScreenDriver(private val app: MikaApp) {
             inkMarker?.close(); inkMarker = null
             inkLabel?.close(); inkLabel = null
             ripple?.close(); ripple = null
+            panelWin?.close(); panelWin = null
         }
     }
 
@@ -210,7 +248,7 @@ class MainScreenDriver(private val app: MikaApp) {
             "phone_wait" -> { delay((args.int("seconds") ?: 1).coerceIn(1, 30) * 1000L); DirectResult(ok("waited")) }
             else -> DirectResult(buildJsonObject {
                 put("ok", false); put("error", "main_mode_unsupported")
-                put("message", "$name is not available in main-screen mode; use background mode for it.")
+                put("message", "$name is not available in main-screen mode; it needs a permitted background session.")
             })
         }
         settleBaseline()
@@ -380,9 +418,10 @@ class MainScreenDriver(private val app: MikaApp) {
             "home" -> global(AccessibilityService.GLOBAL_ACTION_HOME, "home")
             "recents", "recent", "overview" -> global(AccessibilityService.GLOBAL_ACTION_RECENTS, "recents")
             "notifications" -> global(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, "notifications")
+            "quick_settings" -> global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, "quick_settings")
             else -> buildJsonObject {
                 put("ok", false); put("error", "main_mode_unsupported")
-                put("message", "Key '$key' is not available in main-screen mode (back/home/recents/notifications only).")
+                put("message", "Key '$key' is not available in main-screen mode (back/home/recents/notifications/quick_settings only).")
             }
         }
     }

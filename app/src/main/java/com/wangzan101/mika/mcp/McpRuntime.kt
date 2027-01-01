@@ -88,6 +88,12 @@ class McpRuntime(
         if (!on) directControl.shutdown()
     }
 
+    /** Background-task permission: off closes any background session at once. */
+    fun setBackgroundAllowed(on: Boolean) {
+        directSettings.setBackgroundAllowed(on)
+        if (!on) directControl.closeBackground()
+    }
+
     private val endpoints = RemoteEndpoints(BuildConfig.VERSION_NAME,
         tokenClients = tokenClients,
         access = {

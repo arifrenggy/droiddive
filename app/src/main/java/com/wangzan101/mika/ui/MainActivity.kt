@@ -224,6 +224,7 @@ private fun MikaRoot(
     val mirrorEnabled by app.updateMirrors.enabled.collectAsState()
     val mirrors by app.updateMirrors.mirrors.collectAsState()
     val directOn by app.directSettings.enabled.collectAsState()
+    val backgroundAllowed by app.directSettings.backgroundAllowed.collectAsState()
     val onFix: (Fix) -> Unit = { fix ->
         when (fix) {
             Fix.OpenPhoneSetup, Fix.RepairPhoneHelper -> {
@@ -248,6 +249,8 @@ private fun MikaRoot(
                     status = status,
                     directOn = directOn,
                     onDirect = app.mcp::setDirectEnabled,
+                    backgroundAllowed = backgroundAllowed,
+                    onBackgroundAllowed = app.mcp::setBackgroundAllowed,
                     connectSummary = if (directOn) "MCP · direct_*/phone_*" else "MCP",
                     updateVersion = updateState.update?.version,
                     onConnectAi = {

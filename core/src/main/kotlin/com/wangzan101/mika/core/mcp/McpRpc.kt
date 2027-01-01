@@ -304,10 +304,14 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
         const val DIRECT_SECTION =
         "DIRECT CONTROL IS ENABLED: drive the phone yourself with the direct_* session tools and the " +
             "phone_* tools. The session closes itself after a few idle minutes.\n\n" +
-            "PHONE CONTROL. Two modes: background (default) works on a virtual display while the user's " +
-            "main screen stays free; main drives the user's own screen live for guided help and must only " +
-            "be opened when the user explicitly asked for that. Flow: direct_status to check state, " +
-            "direct_open (mode=background unless the user asked for main), phone_observe to read the screen " +
+            "PHONE CONTROL. The main screen is the primary mode, like Reflex: mode=main (default) drives " +
+            "the user's own screen live and needs only Accessibility - never ask for wireless debugging " +
+            "pairing for main mode. mode=background works on a virtual display while the main screen stays " +
+            "free, but only when the user has enabled the background-task permission (Izinkan task " +
+            "background) in the app; without it background is refused with background_not_allowed, so use " +
+            "mode=main and only ask the user to enable that permission when a task truly needs background " +
+            "(which then also needs the phone helper / wireless debugging). Flow: direct_status to check " +
+            "state and background_allowed, direct_open (mode=main by default), phone_observe to read the screen " +
             "as structured elements with @e refs, act with phone_tap / phone_scroll / phone_type_text / " +
             "phone_launch_app, verify with phone_observe or phone_screenshot, then direct_close. For a " +
             "predictable sequence use the fast method: one phone_observe, one direct_batch, one verification.\n\n" +
@@ -323,7 +327,11 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "direct_tap_target taps one. direct_route remembers named step sequences only with the user's explicit " +
             "consent. If a tool fails unexpectedly, call direct_health for the checklist and recent refusal " +
             "diagnostics. direct_say shows a subtitle pill, direct_annotate points with an ink box on the main " +
-            "screen, direct_chime plays a short done/error/attention sound, and direct_privacy blocks screen reads.\n\n" +
+            "screen, direct_chime plays a short done/error/attention sound, and direct_privacy blocks " +
+            "screenshots and masks personal data in screen text. Reflex-style extras: direct_clipboard " +
+            "reads/writes the clipboard, direct_panel shows a floating info panel (answer/steps/summary) on " +
+            "the main screen, direct_files lists/reads text files under public Download/Documents read-only, " +
+            "and direct_wait_text waits until text appears on screen.\n\n" +
             "VOICE COMMANDS. The user can press-to-talk in the app; spoken commands queue for you. " +
             "Keep direct_command_wait running to receive them, execute each with Direct Control, then " +
             "report with direct_command_done so the user sees the status.\n\n" +

@@ -12,14 +12,14 @@
     <string name="mcp_usb_title">Hubungkan lewat USB</string>
     <string name="mcp_network_title">Hubungkan lewat Wi-Fi</string>
     <string name="direct_control_title">Direct Control</string>
-    <string name="direct_control_sub">Izinkan AI yang terhubung mengendalikan HP langsung (tool direct_*/phone_*, layar background atau layar utama). Tanpa model internal, tanpa chat. Langkah berisiko tetap butuh konfirmasi di HP ini.</string>
+    <string name="direct_control_sub">Izinkan AI yang terhubung mengendalikan HP langsung (tool direct_*/phone_*, layar utama sebagai mode utama; background hanya dengan izin task background). Tanpa model internal, tanpa chat. Langkah berisiko tetap butuh konfirmasi di HP ini.</string>
     <string name="mcp_port_title">Port pendengaran</string>
     <string name="mcp_port_dialog_sub">Ubah jika port bawaan dipakai layanan lain di ponsel ini. Berlaku langsung; komputer tersambung ulang lewat port baru.</string>
     <string name="mcp_port_default">Bawaan (%1$d)</string>
     <string name="mcp_port_custom">Port</string>
     <string name="mcp_port_invalid">Masukkan angka bulat dari 1024 sampai 65535.</string>
     <string name="mcp_port_apply">Terapkan</string>
-    <string name="mcp_cli_install_prompt">Hubungkan dirimu ke DroidDive di ponsel saya. DroidDive adalah server kontrol ponsel gaya Skydive untuk Android: kamu, agen eksternal saya, mengendalikan ponsel langsung lewat MCP. Tidak ada agen internal, model, atau chat di aplikasi. Tambahkan server MCP dari alamat dan token di bawah (header Authorization: Bearer), tampilkan daftar tool dan panggil direct_status. Kontrol ponsel: direct_open mode=background sebagai default (layar utama saya tetap bebas); mode=main hanya bila saya minta eksplisit. Lalu phone_observe, bertindak (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verifikasi, direct_close; pakai direct_batch untuk urutan yang bisa diprediksi. Keamanan: app_in_use_by_user berarti saya sedang memakai aplikasi itu, jangan rebut; user_took_over di mode main berarti saya menyentuh layar, berhenti seketika; langkah confirmation_required hanya bisa saya setujui di ponsel. Jangan tampilkan token di percakapan.</string>
+    <string name="mcp_cli_install_prompt">Hubungkan dirimu ke DroidDive di ponsel saya. DroidDive adalah server kontrol ponsel gaya Skydive untuk Android: kamu, agen eksternal saya, mengendalikan ponsel langsung lewat MCP. Tidak ada agen internal, model, atau chat di aplikasi. Tambahkan server MCP dari alamat dan token di bawah (header Authorization: Bearer), tampilkan daftar tool dan panggil direct_status. Kontrol ponsel: mode utama adalah layar utama (direct_open mode=main, cukup Accessibility, tanpa wireless debugging). Mode background hanya bila saya mengaktifkan izin task background di aplikasi; tanpa izin itu pakai layar utama. Lalu phone_observe, bertindak (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verifikasi, direct_close; pakai direct_batch untuk urutan yang bisa diprediksi. Keamanan: app_in_use_by_user berarti saya sedang memakai aplikasi itu, jangan rebut; user_took_over di mode main berarti saya menyentuh layar, berhenti seketika; langkah confirmation_required hanya bisa saya setujui di ponsel. Jangan tampilkan token di percakapan.</string>
     <string name="progress_calling_mcp">Memanggil %1$s via MCP…</string>
     <string name="progress_called_mcp">%1$s telah dipanggil via MCP</string>
     <string name="mcp_change_port">Ganti port</string>
@@ -121,7 +121,7 @@
     <string name="console_status_group">Status</string>
     <string name="console_helper_title">Helper ponsel</string>
     <string name="console_helper_ready">Berjalan — kontrol background siap</string>
-    <string name="console_helper_not_ready">Tidak berjalan — ketuk untuk menyiapkan kontrol ponsel</string>
+    <string name="console_helper_not_ready">Tidak berjalan — hanya perlu untuk task background yang diizinkan</string>
     <string name="console_a11y_title">Aksesibilitas</string>
     <string name="console_a11y_ready">Aktif — kontrol layar utama siap</string>
     <string name="console_a11y_not_ready">Mati — ketuk untuk menyiapkan</string>

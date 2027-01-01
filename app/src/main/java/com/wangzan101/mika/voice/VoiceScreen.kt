@@ -10,12 +10,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +28,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.GroupCard
+import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.PageScaffold
@@ -117,18 +117,26 @@ fun VoiceScreen(onBack: () -> Unit) {
     }
 
     PageScaffold("Suara", onBack) {
+        // 1) Perintah suara sekali tekan
         GroupLabel("Perintah suara ke agen")
         GroupCard {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    if (listening) "● Mendengarkan… bicara sekarang" else "Tekan, bicara, perintah masuk antrean agen terhubung.",
+                    if (listening) "● Mendengarkan… bicara sekarang"
+                    else "Tekan, bicara, perintah masuk antrean agen terhubung.",
                     style = MikaType.Body, color = MikaTheme.colors.ink,
                 )
-                if (heard.isNotBlank()) Text(heard, style = MikaType.Hint, color = MikaTheme.colors.ink2)
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !listening && (extState == ExternalVoiceState.Idle || extState == ExternalVoiceState.Error)) {
-                    Text(if (listening) "Mendengarkan…" else "Tekan untuk bicara")
+                if (heard.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(heard, style = MikaType.Hint, color = MikaTheme.colors.ink2)
                 }
+                Spacer(Modifier.height(12.dp))
+                MikaButton(
+                    if (listening) "Mendengarkan…" else "Tekan untuk bicara",
+                    { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
+                    Modifier.fillMaxWidth(),
+                    enabled = !listening && (extState == ExternalVoiceState.Idle || extState == ExternalVoiceState.Error),
+                )
             }
             commands.take(5).forEach { cmd ->
                 ListRow(null, cmd.text, when (cmd.status) {
@@ -139,127 +147,204 @@ fun VoiceScreen(onBack: () -> Unit) {
                 })
             }
         }
+
+        // 2) Pilihan lawan bicara: dua tombol sama lebar, teks pendek
         GroupLabel("Sesi suara dua arah")
         GroupCard {
             Column(Modifier.padding(16.dp)) {
-                Text("Pilih lawan bicara sesi suara:", style = MikaType.Body, color = MikaTheme.colors.ink)
-                Spacer(Modifier.height(8.dp))
-                Row {
-                    if (voiceMode == "external") {
-                        Button(onClick = {}) { Text("Agen eksternal") }
-                    } else {
-                        OutlinedButton(onClick = {
-                            voiceMode = "external"; modePrefs.edit().putString("mode", "external").apply(); live.stop()
-                        }) { Text("Agen eksternal") }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    if (voiceMode == "openai") {
-                        Button(onClick = {}) { Text("Realtime (OpenAI/sendiri)") }
-                    } else {
-                        OutlinedButton(onClick = {
-                            voiceMode = "openai"; modePrefs.edit().putString("mode", "openai").apply(); ExternalVoiceSession.stop()
-                        }) { Text("Realtime (OpenAI/sendiri)") }
-                    }
-                }
-            }
-        }
-        if (voiceMode == "external") {
-        GroupLabel("Sesi suara agen eksternal (tanpa kunci OpenAI)")
-        GroupCard {
-            Column(Modifier.padding(16.dp)) {
+                Text("Pilih lawan bicara", style = MikaType.Body, color = MikaTheme.colors.ink)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    when (extState) {
-                        ExternalVoiceState.Idle -> "Sesi mati. Mikrofon hanya aktif saat sesi berjalan."
-                        ExternalVoiceState.Listening -> "● Mikrofon aktif — mendengarkan, bicara sekarang"
-                        ExternalVoiceState.WaitingAgent -> "● Mikrofon aktif — giliran terkirim, menunggu agen menjawab"
-                        ExternalVoiceState.Speaking -> "● Agen bicara lewat speaker HP — tekan Sela untuk memotong"
-                        ExternalVoiceState.Error -> "Error: ${extError ?: ""}"
-                    },
-                    style = MikaType.Body, color = MikaTheme.colors.ink,
-                )
-                if (extPartial.isNotBlank()) Text(extPartial, style = MikaType.Hint, color = MikaTheme.colors.ink2)
-                extTurns.firstOrNull()?.let { last ->
-                    Text("Kamu: ${last.text}", style = MikaType.Hint, color = MikaTheme.colors.ink2)
-                }
-                if (extLastAgent.isNotBlank()) {
-                    Text("Agen: $extLastAgent", style = MikaType.Hint, color = MikaTheme.colors.ink2)
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Bicara bebas: tanya atau ngobrol, bukan hanya perintah HP. Agen terhubung MCP menjawab " +
-                        "otomatis tiap giliran (direct_voice_wait → direct_voice_reply) dan suaranya diucapkan HP. " +
-                        "Bila perlu aksi HP, agen memakai Direct Control seperti biasa selama sesi ini.",
+                    if (voiceMode == "external") "Agen eksternal yang terhubung MCP, tanpa kunci OpenAI."
+                    else "Model Realtime OpenAI, atau server Realtime milik sendiri.",
                     style = MikaType.Hint, color = MikaTheme.colors.ink2,
                 )
-                Spacer(Modifier.height(8.dp))
-                if (extState == ExternalVoiceState.Idle || extState == ExternalVoiceState.Error) {
-                    Button(onClick = { extMicPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
-                        Text("Mulai sesi agen eksternal")
-                    }
-                } else {
-                    if (extState == ExternalVoiceState.Speaking) {
-                        Button(onClick = { ExternalVoiceSession.interrupt() }) { Text("Sela — berhenti bicara") }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    OutlinedButton(onClick = { ExternalVoiceSession.stop() }) { Text("Stop sesi") }
-                }
-            }
-            extTurns.take(5).forEach { turn ->
-                ListRow(null, turn.text, when (turn.status) {
-                    ExternalTurnStatus.Queued -> "terkirim, menunggu agen"
-                    ExternalTurnStatus.Working -> "dijawab agen"
-                    ExternalTurnStatus.Answered -> "sudah dijawab"
-                })
-            }
-        }
-        }
-        if (voiceMode == "openai") {
-        GroupLabel("Sesi suara live Realtime (OpenAI / server sendiri)")
-        GroupCard {
-            Column(Modifier.padding(16.dp)) {
-                Text(
-                    when (liveState) {
-                        LiveVoiceState.Idle -> "Sesi live mati. Mikrofon hanya aktif saat sesi berjalan."
-                        LiveVoiceState.Connecting -> if (settings.isCustomEndpoint()) "Menyambung ke server Realtime sendiri…" else "Menyambung ke OpenAI…"
-                        LiveVoiceState.Listening -> "● Mikrofon aktif — mendengarkan"
-                        LiveVoiceState.Speaking -> "● Mikrofon aktif — asisten bicara (sela untuk memotong)"
-                        LiveVoiceState.Working -> "● Mikrofon aktif — mengerjakan di HP"
-                        LiveVoiceState.Error -> "Error: ${liveError ?: ""}"
-                    },
-                    style = MikaType.Body, color = MikaTheme.colors.ink,
-                )
-                if (partial.isNotBlank()) Text(partial, style = MikaType.Hint, color = MikaTheme.colors.ink2)
-                Spacer(Modifier.height(8.dp))
-                if (liveState == LiveVoiceState.Idle || liveState == LiveVoiceState.Error) {
-                    Button(onClick = { liveMicPermission.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Mulai sesi live") }
-                } else {
-                    OutlinedButton(onClick = { live.stop() }) { Text("Stop sesi live") }
-                }
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    endpointText, { endpointText = it },
-                    label = { Text("Endpoint Realtime sendiri (kosong = OpenAI resmi)") }, singleLine = true,
-                )
-                Text(
-                    "Contoh server sendiri: ws://192.168.1.10:8765/v1/realtime (speech-to-speech serve di komputer " +
-                        "Anda, model: local). Server itu berat — Mac 16 GB / NVIDIA 24 GB, CPU lambat — dan tidak " +
-                        "jalan di HP; HP hanya menyambung ke sana. Kunci di bawah opsional untuk server sendiri.",
-                    style = MikaType.Hint, color = MikaTheme.colors.ink2,
-                )
-                OutlinedTextField(
-                    keyText, { keyText = it }, label = { Text(if (hasKey) "Kunci API (sudah tersimpan, isi untuk ganti; opsional untuk server sendiri)" else "Kunci API OpenAI (opsional untuk server sendiri)") },
-                    visualTransformation = PasswordVisualTransformation(), singleLine = true,
-                )
-                OutlinedTextField(modelText, { modelText = it }, label = { Text("Model Realtime") }, singleLine = true)
-                OutlinedTextField(voiceText, { voiceText = it }, label = { Text("Suara") }, singleLine = true)
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = {
-                    if (keyText.isNotBlank()) { settings.setApiKey(keyText); keyText = ""; hasKey = settings.hasKey() }
-                    settings.model = modelText; settings.voice = voiceText; settings.endpoint = endpointText
-                }) { Text("Simpan penghubung Realtime") }
+                Row(Modifier.fillMaxWidth()) {
+                    MikaButton(
+                        "Agen eksternal",
+                        {
+                            voiceMode = "external"
+                            modePrefs.edit().putString("mode", "external").apply()
+                            live.stop()
+                        },
+                        Modifier.weight(1f),
+                        kind = if (voiceMode == "external") ButtonKind.Primary else ButtonKind.Secondary,
+                    )
+                    Spacer(Modifier.padding(horizontal = 4.dp))
+                    MikaButton(
+                        "Realtime",
+                        {
+                            voiceMode = "openai"
+                            modePrefs.edit().putString("mode", "openai").apply()
+                            ExternalVoiceSession.stop()
+                        },
+                        Modifier.weight(1f),
+                        kind = if (voiceMode == "openai") ButtonKind.Primary else ButtonKind.Secondary,
+                    )
+                }
             }
         }
+
+        // 3) Sesi aktif sesuai pilihan
+        if (voiceMode == "external") {
+            GroupLabel("Sesi agen eksternal")
+            GroupCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        when (extState) {
+                            ExternalVoiceState.Idle -> "Sesi mati. Mikrofon hanya aktif saat sesi berjalan."
+                            ExternalVoiceState.Listening -> "● Mikrofon aktif — mendengarkan, bicara sekarang"
+                            ExternalVoiceState.WaitingAgent -> "● Giliran terkirim, menunggu agen menjawab"
+                            ExternalVoiceState.Speaking -> "● Agen bicara lewat speaker HP"
+                            ExternalVoiceState.Error -> "Error: ${extError ?: ""}"
+                        },
+                        style = MikaType.Body, color = MikaTheme.colors.ink,
+                    )
+                    if (extPartial.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(extPartial, style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                    }
+                    extTurns.firstOrNull()?.let { last ->
+                        Spacer(Modifier.height(6.dp))
+                        Text("Kamu: ${last.text}", style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                    }
+                    if (extLastAgent.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("Agen: $extLastAgent", style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Bicara bebas: tanya atau ngobrol, bukan hanya perintah HP. Agen menjawab " +
+                            "otomatis tiap giliran; bila perlu aksi HP, agen memakai Direct Control.",
+                        style = MikaType.Hint, color = MikaTheme.colors.ink2,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (extState == ExternalVoiceState.Idle || extState == ExternalVoiceState.Error) {
+                        MikaButton(
+                            "Mulai sesi",
+                            { extMicPermission.launch(Manifest.permission.RECORD_AUDIO) },
+                            Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        if (extState == ExternalVoiceState.Speaking) {
+                            MikaButton(
+                                "Sela — berhenti bicara",
+                                { ExternalVoiceSession.interrupt() },
+                                Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        MikaButton(
+                            "Stop sesi",
+                            { ExternalVoiceSession.stop() },
+                            Modifier.fillMaxWidth(),
+                            kind = ButtonKind.Secondary,
+                        )
+                    }
+                }
+                extTurns.take(5).forEach { turn ->
+                    ListRow(null, turn.text, when (turn.status) {
+                        ExternalTurnStatus.Queued -> "terkirim, menunggu agen"
+                        ExternalTurnStatus.Working -> "dijawab agen"
+                        ExternalTurnStatus.Answered -> "sudah dijawab"
+                    })
+                }
+            }
         }
+
+        if (voiceMode == "openai") {
+            GroupLabel("Sesi Realtime")
+            GroupCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        when (liveState) {
+                            LiveVoiceState.Idle -> "Sesi mati. Mikrofon hanya aktif saat sesi berjalan."
+                            LiveVoiceState.Connecting -> if (settings.isCustomEndpoint()) "Menyambung ke server sendiri…" else "Menyambung ke OpenAI…"
+                            LiveVoiceState.Listening -> "● Mikrofon aktif — mendengarkan"
+                            LiveVoiceState.Speaking -> "● Asisten bicara — sela untuk memotong"
+                            LiveVoiceState.Working -> "● Mengerjakan di HP"
+                            LiveVoiceState.Error -> "Error: ${liveError ?: ""}"
+                        },
+                        style = MikaType.Body, color = MikaTheme.colors.ink,
+                    )
+                    if (partial.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(partial, style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (liveState == LiveVoiceState.Idle || liveState == LiveVoiceState.Error) {
+                        MikaButton(
+                            "Mulai sesi live",
+                            { liveMicPermission.launch(Manifest.permission.RECORD_AUDIO) },
+                            Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        MikaButton(
+                            "Stop sesi live",
+                            { live.stop() },
+                            Modifier.fillMaxWidth(),
+                            kind = ButtonKind.Secondary,
+                        )
+                    }
+                }
+            }
+
+            // 4) Pengaturan endpoint/kunci terpisah, label pendek, field penuh
+            GroupLabel("Pengaturan Realtime")
+            GroupCard {
+                Column(Modifier.padding(16.dp)) {
+                    OutlinedTextField(
+                        endpointText, { endpointText = it },
+                        label = { Text("Endpoint sendiri") },
+                        placeholder = { Text("Kosong = OpenAI resmi") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Contoh: ws://192.168.1.10:8765/v1/realtime — server speech-to-speech " +
+                            "di komputer Anda. Server itu berat (Mac 16 GB / NVIDIA 24 GB, CPU lambat) " +
+                            "dan tidak jalan di HP; HP hanya menyambung ke sana.",
+                        style = MikaType.Hint, color = MikaTheme.colors.ink2,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        keyText, { keyText = it },
+                        label = { Text("Kunci API") },
+                        placeholder = { Text(if (hasKey) "Sudah tersimpan — isi untuk ganti" else "Wajib untuk OpenAI, opsional server sendiri") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        modelText, { modelText = it },
+                        label = { Text("Model") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        voiceText, { voiceText = it },
+                        label = { Text("Suara") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    MikaButton(
+                        "Simpan pengaturan",
+                        {
+                            if (keyText.isNotBlank()) { settings.setApiKey(keyText); keyText = ""; hasKey = settings.hasKey() }
+                            settings.model = modelText; settings.voice = voiceText; settings.endpoint = endpointText
+                        },
+                        Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        // 5) Riwayat dan memori
         GroupLabel("Session suara")
         GroupCard {
             if (sessionList.isEmpty()) ListRow(null, "Belum ada session", "Transkrip sesi suara tersimpan di sini", first = true)
@@ -275,9 +360,17 @@ fun VoiceScreen(onBack: () -> Unit) {
         GroupLabel("Memori")
         GroupCard {
             Column(Modifier.padding(16.dp)) {
-                OutlinedTextField(noteText, { noteText = it }, label = { Text("Tambah catatan memori") })
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = { memory.add(noteText); noteText = "" }) { Text("Simpan memori") }
+                OutlinedTextField(
+                    noteText, { noteText = it },
+                    label = { Text("Catatan memori baru") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                MikaButton(
+                    "Simpan memori",
+                    { memory.add(noteText); noteText = "" },
+                    Modifier.fillMaxWidth(),
+                )
             }
             notes.take(20).forEach { n -> ListRow(null, n.text, "ketuk untuk hapus", onClick = { memory.delete(n.id) }) }
         }

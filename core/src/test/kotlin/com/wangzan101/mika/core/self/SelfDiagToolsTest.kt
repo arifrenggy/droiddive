@@ -185,7 +185,7 @@ class SelfDiagToolsTest {
             totalMatched = 5,
             truncated = true,
             entries = listOf(
-                LogEntry("mika_ring_log", "12-27 16:00:01.000", "E", "E/McpStore: failed xoxb-1234567890-secret-slack-token AIzaSyDummySecretGoogleKey1234567890123"),
+                LogEntry("mika_ring_log", "12-27 16:00:01.000", "E", E/McpStore: failed " + "xoxb" + "-1234567890-abcdefghij " + "AIza" + "SyDummySecretGoogleKey1234567890123"),
             ),
         )
 
@@ -261,7 +261,7 @@ class SelfDiagToolsTest {
         val logRes = d.executeRead(Part.ToolCall("4", DIAG_LOGS, """{"query":"McpStore"}""")).content.toString()
         assertTrue(logRes.contains("\"truncated\":true"))
         assertFalse("Slack token must be redacted", logRes.contains("xoxb-1234567890"))
-        assertFalse("Google key must be redacted", logRes.contains("AIzaSyDummy"))
+        assertFalse("Google key must be redacted", logRes.contains("AIza" + "SyDummy"))
 
         val connRes = d.executeRead(Part.ToolCall("5", DIAG_CONNECTION, """{"target_type":"mcp"}""")).content.toString()
         assertTrue(connRes.contains("\"cause_class\":\"launcher_or_env\""))

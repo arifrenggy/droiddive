@@ -107,6 +107,7 @@ internal data class ConnectAiUi(
     val prompt: String = "",
     /** Arif Mika Direct Control 开关:开着时外部 agent 能经 MCP 直控后台屏。 */
     val direct: Boolean = false,
+    val backgroundAllowed: Boolean = false,
     /** Webhook Direct Chat terdaftar (URL), null bila belum ada. */
 ) {
     /** 已接入的 AI:经授权码的和凭令牌的放一起,最近用过的在前。 */
@@ -202,6 +203,7 @@ internal class ConnectActions(
     val usb: (Boolean) -> Unit = {},
     val wifi: (Boolean) -> Unit = {},
     val direct: (Boolean) -> Unit = {},
+    val backgroundAllowed: (Boolean) -> Unit = {},
     val fixPort: () -> Unit = {},
     val copyConfig: () -> Unit = {},
     /** 刚把带令牌的东西复制出去了:把那个令牌记下来([TokenClients] 的来源),换一个新的备着。 */
@@ -617,6 +619,14 @@ internal fun ColumnScope.ConnectOther(ui: ConnectAiUi, a: ConnectActions) {
         ListRow(MikaIcons.Terminal, stringResource(R.string.direct_control_title), stringResource(R.string.direct_control_sub),
             onClick = { a.direct(!ui.direct) }) { MikaSwitch(ui.direct, a.direct, Modifier.testTag("direct-control")) }
         if (ui.direct) {
+            ListRow(MikaIcons.Phone, "Izinkan task background",
+                if (ui.backgroundAllowed)
+                    "Agen boleh memakai layar background; helper/wireless debugging diperlukan untuk mode ini"
+                else
+                    "Mati: mode utama layar utama, cukup Accessibility. Nyalakan hanya bila agen perlu task background",
+                onClick = { a.backgroundAllowed(!ui.backgroundAllowed) }) {
+                MikaSwitch(ui.backgroundAllowed, a.backgroundAllowed, Modifier.testTag("background-allowed"))
+            }
             ListRow(MikaIcons.Message, stringResource(R.string.direct_copy_agent_prompt),
                 stringResource(R.string.direct_copy_agent_prompt_sub)) {
                 Pill(stringResource(R.string.mcp_copy), { a.copy(ui.prompt); a.issue(TokenClients.FROM_MESSAGE) },

@@ -47,6 +47,8 @@ fun ConsoleScreen(
     status: SystemStatus,
     directOn: Boolean,
     onDirect: (Boolean) -> Unit,
+    backgroundAllowed: Boolean = false,
+    onBackgroundAllowed: (Boolean) -> Unit = {},
     connectSummary: String,
     updateVersion: String?,
     onConnectAi: () -> Unit,
@@ -107,6 +109,14 @@ fun ConsoleScreen(
                     stringResource(R.string.direct_control_sub), first = true,
                     onClick = { onDirect(!directOn) },
                 ) { MikaSwitch(directOn, onDirect, Modifier.testTag("direct-control")) }
+                ListRow(
+                    MikaIcons.Phone, "Izinkan task background",
+                    if (backgroundAllowed)
+                        "Agen boleh bekerja di layar background (butuh helper/wireless debugging)"
+                    else
+                        "Mati: agen bekerja di layar utama saja, cukup Accessibility, tanpa wireless debugging",
+                    onClick = { onBackgroundAllowed(!backgroundAllowed) },
+                ) { MikaSwitch(backgroundAllowed, onBackgroundAllowed, Modifier.testTag("background-allowed")) }
                 ListRow(
                     MikaIcons.Link, stringResource(R.string.console_connect_title), connectSummary,
                     onClick = onConnectAi,

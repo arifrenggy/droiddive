@@ -43,7 +43,7 @@ class DirectToolsTest {
     @Test fun exposesSessionAndAllowlistedPhoneToolsOnly() {
         val tools = DirectTools(FakePort())
         val names = tools.tools.map { it.name }
-        assertEquals(47, names.size)
+        assertEquals(51, names.size)
         assertTrue(names.containsAll(listOf("direct_open", "direct_close", "direct_status", "direct_batch")))
         assertTrue(names.containsAll(listOf("direct_voice_wait", "direct_voice_reply")))
         assertTrue(names.containsAll(listOf("phone_observe", "phone_launch_app", "phone_run", "phone_tap", "phone_screenshot")))

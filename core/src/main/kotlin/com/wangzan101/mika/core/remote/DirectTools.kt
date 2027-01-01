@@ -37,11 +37,12 @@ interface DirectPort {
     val enabled: Boolean
 
     /**
-     * Open (or reuse) the direct session: seat + display + dispatcher.
-     * [mode] is "background" (virtual display, default) or "main" (the user's own
-     * screen, driven live like Reflex; only on explicit request).
+     * Open (or reuse) the direct session. [mode] is "main" (the user's own screen,
+     * driven live like Reflex, Accessibility only, the default) or "background"
+     * (virtual display; only when the user enabled the background-task permission
+     * in the app, and it additionally needs the phone helper).
      */
-    suspend fun open(mode: String = "background"): JsonObject
+    suspend fun open(mode: String = "main"): JsonObject
 
     /** Close the session and release the seat/display. Safe when already closed. */
     suspend fun close(): JsonObject
@@ -88,6 +89,15 @@ interface DirectPort {
     fun health(): JsonObject = status()
     /** Short audible chime: done, error or attention. */
     fun chime(kind: String): JsonObject = buildJsonObject { put("ok", true); put("kind", kind) }
+    /** Clipboard read (action=get) or write (action=set), Reflex pattern. */
+    fun clipboard(action: String, text: String?): JsonObject =
+        buildJsonObject { put("ok", false); put("error", "clipboard_unavailable") }
+    /** Floating info panel on the main screen (Reflex Study/Panel pattern, text only). */
+    fun panel(action: String, title: String?, body: String?): JsonObject =
+        buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    /** List or read a text file under public Download/Documents (read-only, capped). */
+    fun files(action: String, path: String?): JsonObject =
+        buildJsonObject { put("ok", false); put("error", "files_unavailable") }
 
 }
 
@@ -99,7 +109,7 @@ class DirectTools(private val port: DirectPort) {
 
     /** Full result including a screenshot image, for the MCP endpoint. */
     suspend fun callDirect(name: String, args: JsonObject): DirectResult = when (name) {
-        OPEN -> DirectResult(port.open(args["mode"]?.jsonPrimitive?.contentOrNull ?: "background"))
+        OPEN -> DirectResult(port.open(args["mode"]?.jsonPrimitive?.contentOrNull ?: "main"))
         CLOSE -> DirectResult(port.close())
         STATUS -> DirectResult(port.status())
         BATCH -> batch(args)
@@ -121,6 +131,17 @@ class DirectTools(private val port: DirectPort) {
         ROUTE -> routeCall(args)
         HEALTH -> DirectResult(port.health())
         CHIME -> DirectResult(port.chime(args["kind"]?.jsonPrimitive?.contentOrNull ?: "done"))
+        CLIPBOARD -> DirectResult(port.clipboard(
+            args["action"]?.jsonPrimitive?.contentOrNull ?: "get",
+            args["text"]?.jsonPrimitive?.contentOrNull))
+        PANEL -> DirectResult(port.panel(
+            args["action"]?.jsonPrimitive?.contentOrNull ?: "show",
+            args["title"]?.jsonPrimitive?.contentOrNull,
+            args["body"]?.jsonPrimitive?.contentOrNull))
+        FILES -> DirectResult(port.files(
+            args["action"]?.jsonPrimitive?.contentOrNull ?: "list",
+            args["path"]?.jsonPrimitive?.contentOrNull))
+        WAIT_TEXT -> waitText(args)
         VOICE_WAIT -> DirectResult(port.nextVoiceTurn(
             (args["wait_seconds"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 25).coerceIn(0, 55)))
         VOICE_REPLY -> DirectResult(port.replyVoiceTurn(
@@ -132,6 +153,33 @@ class DirectTools(private val port: DirectPort) {
             args["note"]?.jsonPrimitive?.contentOrNull ?: ""))
         in ALLOWLIST -> port.callTool(name, args)
         else -> throw RemoteToolError("Unknown tool: $name")
+    }
+
+    /** Reflex /wait_text + /watch: poll the screen until text appears or timeout. */
+    private suspend fun waitText(args: JsonObject): DirectResult {
+        val needle = args["text"]?.jsonPrimitive?.contentOrNull
+            ?: throw RemoteToolError("direct_wait_text needs text.")
+        val timeoutMs = ((args["timeout_seconds"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 15L)
+            .coerceIn(1, 55)) * 1000
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var polls = 0
+        while (true) {
+            polls++
+            val shot = runCatching { port.callTool("phone_observe", JsonObject(emptyMap())).structured }
+                .getOrNull()
+            if (shot != null && shot.toString().contains(needle, ignoreCase = true)) {
+                return DirectResult(buildJsonObject {
+                    put("ok", true); put("found", true); put("text", needle); put("polls", polls)
+                    shot["currentApp"]?.let { put("currentApp", it) }
+                })
+            }
+            if (System.currentTimeMillis() >= deadline) break
+            kotlinx.coroutines.delay(600)
+        }
+        return DirectResult(buildJsonObject {
+            put("ok", false); put("found", false); put("error", "text_not_found")
+            put("text", needle); put("polls", polls)
+        })
     }
 
     /** Fast dispatch whitelist: one common action, no batch overhead. */
@@ -272,6 +320,10 @@ class DirectTools(private val port: DirectPort) {
         const val ROUTE = "direct_route"
         const val HEALTH = "direct_health"
         const val CHIME = "direct_chime"
+        const val CLIPBOARD = "direct_clipboard"
+        const val PANEL = "direct_panel"
+        const val FILES = "direct_files"
+        const val WAIT_TEXT = "direct_wait_text"
         const val MAX_BATCH_STEPS = 30
 
         /** Phase-2 allowlist: core phone control on the background display. */
@@ -304,10 +356,13 @@ class DirectTools(private val port: DirectPort) {
         private val sessionTools = listOf(
             RemoteTool(
                 OPEN,
-                "Open a Direct Control session and take the phone seat. mode=background (default) works on a " +
-                    "virtual display while the user's main screen stays free. mode=main drives the user's own " +
-                    "screen live, like Reflex, for guided help the user watches; only open it when the user " +
-                    "asked for that, and stop as soon as the user touches the screen. Call this before phone_* " +
+                "Open a Direct Control session. mode=main (default) drives the user's own screen live, like " +
+                    "Reflex, and needs only Accessibility - no wireless debugging. mode=background works on a " +
+                    "virtual display while the main screen stays free, but only when the user has enabled the " +
+                    "background-task permission (Izinkan task background) in the app; without it the call is " +
+                    "refused with background_not_allowed and you must use mode=main. Background mode additionally " +
+                    "needs the phone helper (wireless debugging pairing). In main mode stop as soon as the user " +
+                    "touches the screen. Call this before phone_* " +
                     "tools, then phone_observe, act, verify, and direct_close when done. Prefer one " +
                     "direct_batch for a predictable sequence. The session closes " +
                     "itself after a few idle minutes.",
@@ -317,7 +372,7 @@ class DirectTools(private val port: DirectPort) {
                             add(kotlinx.serialization.json.JsonPrimitive("background"))
                             add(kotlinx.serialization.json.JsonPrimitive("main"))
                         })
-                        put("description", "background (default) or main screen")
+                        put("description", "main screen (default) or background (needs user background permission)")
                     })
                 }), false,
             ),
@@ -380,7 +435,7 @@ class DirectTools(private val port: DirectPort) {
                     put("x", buildJsonObject { put("type", "integer") }); put("y", buildJsonObject { put("type", "integer") })
                 }, listOf("label")), false),
             RemoteTool(PRIVACY,
-                "Turn Privacy Mode on/off for this session. While on, phone_screenshot and element reads are blocked (privacy_mode error). Turns off automatically when the session closes.",
+                "Turn Privacy Mode on/off for this session. While on, screenshots are blocked and screen text is masked (emails, phone numbers, cards, OTP/PIN values) before it reaches you. Turns off automatically when the session closes.",
                 schema(buildJsonObject { put("enabled", buildJsonObject { put("type", "boolean") }) }), false),
             RemoteTool(OCR_TARGETS,
                 "Read the current screen with on-device OCR and return numbered text targets {n, text, center, bounds}. " +
@@ -443,6 +498,38 @@ class DirectTools(private val port: DirectPort) {
                     put("turn_id", buildJsonObject { put("type", "string") })
                 }, listOf("text")), false,
             ),
+            RemoteTool(CLIPBOARD,
+                "Read (action=get) or write (action=set, with text) the phone clipboard, like Reflex. " +
+                    "Reading is blocked while Privacy Mode is on.",
+                schema(buildJsonObject {
+                    put("action", buildJsonObject { put("type", "string") })
+                    put("text", buildJsonObject { put("type", "string") })
+                }, listOf("action")), false),
+            RemoteTool(PANEL,
+                "Show (action=show, title+body) or hide (action=hide) a floating info panel on the user's main " +
+                    "screen, like the Reflex Study/Panel output. Text only, click-through, stays until hidden or " +
+                    "the session closes. Main-screen session only; use it to present an answer, steps or a summary " +
+                    "the user can read while you work. Not a chat channel.",
+                schema(buildJsonObject {
+                    put("action", buildJsonObject { put("type", "string") })
+                    put("title", buildJsonObject { put("type", "string") })
+                    put("body", buildJsonObject { put("type", "string") })
+                }, listOf("action")), false),
+            RemoteTool(FILES,
+                "Read-only files, like Reflex: action=list (optional path) or action=read (path) under the public " +
+                    "Download and Documents folders only. Text files up to 64 KB. No writing or deleting; paths " +
+                    "outside those folders are refused. May need storage permission on the phone.",
+                schema(buildJsonObject {
+                    put("action", buildJsonObject { put("type", "string") })
+                    put("path", buildJsonObject { put("type", "string") })
+                }, listOf("action")), true),
+            RemoteTool(WAIT_TEXT,
+                "Wait until text appears on the current screen (polls phone_observe), like Reflex wait_text/watch. " +
+                    "timeout_seconds up to 55. Returns found:true, or ok:false text_not_found.",
+                schema(buildJsonObject {
+                    put("text", buildJsonObject { put("type", "string") })
+                    put("timeout_seconds", buildJsonObject { put("type", "integer") })
+                }, listOf("text")), true),
             RemoteTool(
                 COMMAND_DONE,
                 "Report a voice command finished (ok true/false, short note shown to the user).",

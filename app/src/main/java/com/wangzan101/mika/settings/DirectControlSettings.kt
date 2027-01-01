@@ -13,25 +13,45 @@ import kotlinx.serialization.json.put
 import java.io.File
 
 /**
- * Arif Mika Direct Control 的开关:开着时,连进来的外部 agent(Muse)能经 MCP 直接
- * 操作手机后台屏(direct_* / phone_* 工具),不经 Mika 内部模型。默认关着;
- * 存成一个小 JSON 文件,和 [McpSettings] 同一套写法。
+ * DroidDive Direct Control switches. [enabled] exposes the direct_*/phone_* MCP
+ * tools to a connected external agent (default off). [backgroundAllowed] is the
+ * separate user permission for background-display tasks (default off): the main
+ * screen is the primary mode and needs only Accessibility, while background
+ * mode additionally needs the phone helper (wireless debugging pairing), so it
+ * is only requested when the user turns this on.
  */
 class DirectControlSettings(private val dir: File) {
     private val file = File(dir, "direct-control.json")
     private val _enabled: MutableStateFlow<Boolean>
+    private val _backgroundAllowed: MutableStateFlow<Boolean>
 
     init {
         val o = runCatching { Json.parseToJsonElement(file.readText()) as? JsonObject }.getOrNull()
         _enabled = MutableStateFlow((o?.get("enabled") as? JsonPrimitive)?.booleanOrNull ?: false)
+        _backgroundAllowed = MutableStateFlow(
+            (o?.get("background_allowed") as? JsonPrimitive)?.booleanOrNull ?: false)
     }
 
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+    val backgroundAllowed: StateFlow<Boolean> = _backgroundAllowed.asStateFlow()
 
     @Synchronized fun setEnabled(on: Boolean) {
         if (_enabled.value == on) return
         _enabled.value = on
+        save()
+    }
+
+    @Synchronized fun setBackgroundAllowed(on: Boolean) {
+        if (_backgroundAllowed.value == on) return
+        _backgroundAllowed.value = on
+        save()
+    }
+
+    private fun save() {
         dir.mkdirs()
-        AtomicFiles.write(file, buildJsonObject { put("enabled", on) }.toString(), durable = false)
+        AtomicFiles.write(file, buildJsonObject {
+            put("enabled", _enabled.value)
+            put("background_allowed", _backgroundAllowed.value)
+        }.toString(), durable = false)
     }
 }
