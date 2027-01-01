@@ -1,7 +1,5 @@
 package com.wangzan101.mika.core.remote
 
-enum class RemoteTransport { Usb, Network, Relay }
-
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,3 +158,5 @@ class TokenClients(
         fun normalize(raw: String?): String = raw?.trim()?.substringBefore('/')?.trim()?.takeWhole(64).orEmpty()
     }
 }
+
+enum class RemoteTransport { Usb, Network, Relay }

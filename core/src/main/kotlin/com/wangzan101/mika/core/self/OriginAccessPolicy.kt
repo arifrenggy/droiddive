@@ -170,7 +170,6 @@ data class OriginAccessPolicy(
         )
 
         fun classify(runSpec: RunSpec, conditionCheck: Boolean): AccessOrigin? {
-            if (runSpec.guest) return AccessOrigin.GuestChat
             if (conditionCheck || runSpec.readOnly) return AccessOrigin.ReadOnly
             if (runSpec.provenance.origin == RunOrigin.Mcp) return AccessOrigin.ExternalMcp
             if (!runSpec.provenance.ownerTask) return AccessOrigin.GuestChat

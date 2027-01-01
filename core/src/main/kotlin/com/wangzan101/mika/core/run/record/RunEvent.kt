@@ -303,7 +303,7 @@ sealed interface RunEvent {
         fun encode(e: RunEvent): String = json.encodeToString(serializer(), e)
 
         /** 一行记录;改名前的事件(screen_text、screen_saved)先换成现在的写法再读。 */
-        fun decode(line: String): RunEvent = json.decodeFromJsonElement(serializer(), LegacyEvents.upgrade(json.parseToJsonElement(line)))
+        fun decode(line: String): RunEvent = json.decodeFromJsonElement(serializer(), json.parseToJsonElement(line))
 
         /** 运行记录里写的地方:App 是包名,站点是「网站 域名」(和以往的记录同一写法)。 */
         fun placeLabel(p: Place?): String? = p?.let { if (it.kind == com.wangzan101.mika.core.screen.observation.PlaceKind.Site) "网站 ${it.name}" else it.name }

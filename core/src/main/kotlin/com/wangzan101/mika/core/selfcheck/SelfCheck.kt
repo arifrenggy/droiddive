@@ -25,6 +25,7 @@ enum class SelfCheck(val key: String, val timeoutMs: Long) {
     STAYS_ALIVE("stays alive", 25_000),
     /** 主屏最上面的任务从头到尾没变。 */
     MAIN_SCREEN("main screen", 5_000),
+    APP_COPIES("app copies", 15_000),
     ;
 
     /** 报告里的编号,从 1 起。 */

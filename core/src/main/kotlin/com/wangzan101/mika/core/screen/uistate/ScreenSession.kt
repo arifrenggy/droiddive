@@ -553,9 +553,7 @@ internal class ScreenSession(
     /** 树不够用时给模型的说明:屏上文字从哪来、怎么点;配了看图模型时再说没有字的图标怎么找;连字也读不到时说为什么、该怎么找。 */
     private fun treeHint(tree: TreeCheck, ocrStatus: String? = null): String? = when {
         quality(tree) == null -> null
-        ocrStatus != null && locator != null -> Feedback.format("tree_poor.no_text.visual", "ocr" to ocrStatus)
         ocrStatus != null -> Feedback.format("tree_poor.no_text", "ocr" to ocrStatus)
-        locator != null -> Feedback.format("tree_poor.visual", "tree_poor" to Feedback["tree_poor"])
         else -> Feedback["tree_poor"]
     }
 

@@ -125,3 +125,5 @@ class RemoteAccess(
         }
     }
 }
+
+enum class RemoteOwnership { NETWORK, USB }

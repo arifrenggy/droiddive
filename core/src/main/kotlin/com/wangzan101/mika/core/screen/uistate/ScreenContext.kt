@@ -54,7 +54,6 @@ internal val ToolContext.locatedInfo: MutableMap<String, Located> get() = sessio
 internal var ToolContext.described: Boolean
     get() = session.described
     set(v) { session.described = v }
-internal val ToolContext.locator: Locator? get() = session.locator
 
 internal fun ToolContext.clearLocated() = session.clearLocated()
 

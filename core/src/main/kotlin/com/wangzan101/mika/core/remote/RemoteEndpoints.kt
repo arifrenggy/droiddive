@@ -56,7 +56,7 @@ class RemoteEndpoints(
             known
         }
         if (req.accessClient == null && req.accessOwner != null)
-            tokenClients?.seen(if (req.accessGrant != null) name else known, RemoteTaskLog.origin(req).first, req.accessGrant,
+            tokenClients?.seen(if (req.accessGrant != null) name else known, if (req.accessOwner == RemoteOwnership.USB) RemoteTransport.Usb else RemoteTransport.Network, req.accessGrant,
                 usb = req.accessOwner == RemoteOwnership.USB)
     }
 }

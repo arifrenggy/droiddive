@@ -17,4 +17,3 @@ data class RunSpec(
     init { require(goal.isNotBlank() && threadId.isNotBlank()) }
 }
 
-const val SKIPPED_FOR_NEW_MESSAGE = "skipped_for_new_message"
