@@ -20,7 +20,7 @@
     <string name="mcp_port_custom">Port</string>
     <string name="mcp_port_invalid">Enter a whole number from 1024 to 65535.</string>
     <string name="mcp_port_apply">Apply</string>
-    <string name="mcp_cli_install_prompt">Follow https://github.com/wangzan101/DroidDive/blob/main/docs/agent-quickstart.en.md to connect this computer to DroidDive on my phone: if you can add MCP servers, add DroidDive as an MCP server following its MCP section; otherwise install the Skill if you support Skills, or DroidDive CLI if you can run commands. If the phone is plugged in, use authorized ADB; if not, use the Wi-Fi/private VPN HTTP address and a private token file. Verify by listing the MCP tools (or with connect). Afterwards, when I ask DroidDive for something, pass on my own words with mika_send and show me DroidDive’s replies as they are. Do not send DroidDive anything while connecting, and do not print tokens in the conversation.</string>
+    <string name="mcp_cli_install_prompt">Connect to DroidDive on my phone. DroidDive is an AI agent app and a Skydive alternative for Android: with Direct Control you, my external agent, drive the phone yourself over MCP, with no internal model or API key in the app. Add the MCP server from the address and token below (Authorization: Bearer header), then list the tools and call direct_status. IMPORTANT, Direct Chat: I can chat with you inside the app, and you must answer automatically without me telling you to check. As soon as you connect, either register your HTTPS endpoint with direct_webhook_set so each new message is POSTed to you, or keep a direct_wait loop running and answer every entry with direct_reply using its exact id, resuming the loop after each reply. Phone control: direct_open with mode=background by default (my main screen stays free); mode=main only when I explicitly ask. Then phone_observe, act (phone_tap, phone_scroll, phone_type_text, phone_launch_app), verify, direct_close; use direct_batch for predictable sequences. Safety: app_in_use_by_user means I am using that app, do not seize it; user_took_over in main mode means I touched the screen, stop at once; confirmation_required steps can only be approved by me on the phone. Never print the token in the conversation.</string>
     <string name="progress_calling_mcp">Calling %1$s via MCP…</string>
     <string name="progress_called_mcp">Called %1$s via MCP</string>
     <string name="mcp_change_port">Change port</string>
@@ -123,4 +123,6 @@
     <string name="direct_webhook_remove">Remove webhook</string>
     <string name="direct_auto_reply_hint">For automatic replies, the connected agent should register a webhook (direct_webhook_set) or keep calling direct_wait in a loop and answer with direct_reply.</string>
     <string name="direct_agent_online_short">agent online</string>
+    <string name="direct_copy_agent_prompt">Copy prompt for your agent</string>
+    <string name="direct_copy_agent_prompt_sub">Backup only: agents already receive full instructions over MCP when they connect. Paste this only if your agent ignores them.</string>
 </resources>

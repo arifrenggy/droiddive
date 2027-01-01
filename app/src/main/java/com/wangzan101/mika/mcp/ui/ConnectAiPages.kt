@@ -659,6 +659,11 @@ internal fun ColumnScope.ConnectOther(ui: ConnectAiUi, a: ConnectActions) {
             onClick = { a.direct(!ui.direct) }) { MikaSwitch(ui.direct, a.direct, Modifier.testTag("direct-control")) }
         if (ui.direct) {
             ListRow(MikaIcons.Terminal, stringResource(if (ui.agentOnline) R.string.direct_agent_online else R.string.direct_agent_offline))
+            ListRow(MikaIcons.Message, stringResource(R.string.direct_copy_agent_prompt),
+                stringResource(R.string.direct_copy_agent_prompt_sub)) {
+                Pill(stringResource(R.string.mcp_copy), { a.copy(ui.prompt); a.issue(TokenClients.FROM_MESSAGE) },
+                    "direct-copy-agent-prompt-action")
+            }
             if (ui.webhookUrl != null) {
                 ListRow(MikaIcons.Link, stringResource(R.string.direct_webhook_title), ui.webhookUrl)
                 ListRow(null, stringResource(R.string.direct_webhook_remove), onClick = a.clearWebhook,
