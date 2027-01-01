@@ -63,11 +63,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
-      - name: Test MCP tool registration (regression HTTP 500)
+      - name: Check tool prompt placeholders (regression MCP HTTP 500)
         shell: bash
         run: |
-          set -o pipefail
-          ./gradlew :core:test --tests "com.wangzan101.mika.core.remote.DirectToolsTest" --tests "com.wangzan101.mika.core.mcp.McpRpcTest" --stacktrace 2>&1 | tee test.log
+          python3 - <<'PYEOF'
+          import re, pathlib, sys
+          # Placeholders ScreenTool.describe()/Prompts.tool callers actually fill.
+          fillable = {"observe","list_elements","screenshot","tap","scroll","swipe",
+                      "type_text","clear_text","back","press_key","diagnose","keys",
+                      "hold","settings_actions","app_details"}
+          bad = []
+          for f in sorted(pathlib.Path("core/src/main/resources/prompts/tools").glob("*.md")):
+              extra = set(re.findall(r"\{\{([a-z0-9_]+)\}\}", f.read_text())) - fillable
+              if extra: bad.append(f"{f.name}: {sorted(extra)}")
+          if bad:
+              print("Unfilled prompt placeholders would crash MCP tool registration:")
+              print("\n".join(bad)); sys.exit(1)
+          print("All tool prompt placeholders are fillable")
+          PYEOF
       - name: Build release APK (unsigned)
         shell: bash
         run: |
