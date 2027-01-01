@@ -257,8 +257,10 @@ private fun MikaRoot(
                     onPhoneSetup = { setupRepair = false; nav.push(Route.PhoneSetup) },
                     onSettings = { settingsOpen = null; nav.push(Route.Settings) },
                     onAbout = { nav.push(Route.About) },
+                    onVoice = { nav.push(Route.Voice) },
                 )
                 Route.Welcome -> WelcomeScreen { nav.reset() }
+                Route.Voice -> com.wangzan101.mika.voice.VoiceScreen(onBack = back)
                 Route.PhoneSetup -> PhoneSetupScreen(status, setupRepair, onFix) { back() }
                 Route.Settings -> SettingsScreen(
                     status, Build.VERSION.RELEASE, onFix, onBack = back,

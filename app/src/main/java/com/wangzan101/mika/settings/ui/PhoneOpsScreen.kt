@@ -173,7 +173,7 @@ private fun WorkRows(
             ListRow(
                 MikaIcons.Route, label, stringResource(R.string.dev_autonomy_sub), first = takeFirst(),
                 onClick = { onAutonomous(!on) },
-                modifier = Modifier.focusHighlightTarget(SettingsFocusKey.AUTONOMOUS),
+                
             ) {
                 MikaSwitch(on, onAutonomous, Modifier.testTag("work-autonomous").semantics { contentDescription = label })
             }

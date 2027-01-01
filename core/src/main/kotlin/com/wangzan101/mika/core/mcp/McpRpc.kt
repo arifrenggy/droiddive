@@ -284,7 +284,7 @@ object McpEndpoint : ProtocolEndpoint {
 internal object DroidDiveMcpText {
     const val IDENTITY =
         "You are connected to DroidDive, a Skydive-style phone-control server for this Android phone. " +
-            "There is no internal agent or model in the app and no chat: you, the external agent, drive " +
+            "There is no chat area and no internal agent thinking in the app: you, the external agent, drive " +
             "the phone yourself through these MCP tools."
     const val DIRECT_OFF =
         "DIRECT CONTROL IS OFF. The direct_* and phone_* tools are not available right now. If the user wants " +
@@ -315,7 +315,11 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "do not seize it, ask or wait. In main mode, user_took_over means the user touched the screen: " +
             "stop at once, direct_close, and only resume after asking. Risky steps (payment, sending, " +
             "calls, uninstall) return confirmation_required and can only be approved by the user on the " +
-            "phone, never by you. Never ask for or print the access token."
+            "phone, never by you. Never ask for or print the access token.\n\n" +
+            "VOICE COMMANDS. The user can press-to-talk in the app; spoken commands queue for you. " +
+            "Keep direct_command_wait running to receive them, execute each with Direct Control, then " +
+            "report with direct_command_done so the user sees the status. The app also has a live voice " +
+            "session with the user's own OpenAI model; it is separate from you and uses the same phone_* tools."
     }
 
     override fun definitions(): JsonArray = buildJsonArray {

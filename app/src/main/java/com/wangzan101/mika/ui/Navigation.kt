@@ -27,7 +27,7 @@ import com.wangzan101.mika.ui.theme.MikaMotion
 import com.wangzan101.mika.ui.theme.MikaTheme
 
 /** App 里的页面。对话是根页面,其余都从它(或从设置)进去,返回时回到进来的那一页。 */
-enum class Route { Console, Settings, PhoneSetup, Welcome, About, License, UpdateMirrors }
+enum class Route { Console, Settings, PhoneSetup, Welcome, About, License, UpdateMirrors, Voice }
 
 /** 页面的整体样式。 */
 enum class PageStyle {

@@ -39,6 +39,7 @@ data class DiagnosticsSnapshot(
     /** 这个进程的冷启动耗时(主线程上各步);旧的调用处不给就不写这一段。 */
     val startup: com.wangzan101.mika.diag.StartupReport? = null,
 ) {
+    data class Update(val status: String, val latest: String?, val available: String?)
     /** 一次崩溃:时间、类别(crash、anr、native、lowmemory)、哪个进程、一行标题(异常类名和消息)。 */
     data class Crash(val atMs: Long, val kind: String, val process: String, val headline: String)
 

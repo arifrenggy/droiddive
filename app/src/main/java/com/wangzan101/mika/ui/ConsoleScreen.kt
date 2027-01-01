@@ -53,6 +53,7 @@ fun ConsoleScreen(
     onPhoneSetup: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
+    onVoice: () -> Unit = {},
 ) {
     val c = MikaTheme.colors
     PageBackground {
@@ -110,6 +111,10 @@ fun ConsoleScreen(
                     MikaIcons.Link, stringResource(R.string.console_connect_title), connectSummary,
                     onClick = onConnectAi,
                 ) { RowChevron() }
+            }
+            GroupLabel("Suara")
+            GroupCard {
+                ListRow(MikaIcons.Info, "Suara", "Perintah suara + sesi live OpenAI", first = true, onClick = onVoice) { RowChevron() }
             }
             GroupLabel(stringResource(R.string.settings_title))
             GroupCard {
