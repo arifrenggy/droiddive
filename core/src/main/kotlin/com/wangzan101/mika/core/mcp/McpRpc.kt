@@ -167,7 +167,7 @@ class McpRpc(
         } catch (e: RemoteToolError) {
             return Call.Done(toolResult(McpToolOutput(null, e.message ?: "error"), isError = true))
         } catch (e: Exception) {
-            return Call.Done(toolResult(McpToolOutput(null, "Mika could not do that: ${e.message ?: e::class.simpleName}"), isError = true))
+            return Call.Done(toolResult(McpToolOutput(null, "DroidDive could not do that: ${e.message ?: e::class.simpleName}"), isError = true))
         }
         return Call.Done(toolResult(out, isError = false))
     }
@@ -281,9 +281,9 @@ object McpEndpoint : ProtocolEndpoint {
         req: HttpRequest, service: RemoteTaskService, phone: PhoneTools, desk: ExternalDesk?, serverVersion: String, onClient: (String?) -> Unit,
     ): HttpResponse {
         val connection = req.connection
-        val deskTools: McpTools? = desk?.let { McpDeskTools(it, req.accessClient, req.watch, req.grantKey) { names[connection] } }
-        // Arif Mika Direct Control:开关开着时,直控工具和 desk 工具并列出现(没有 desk 时只有直控)
         val directTools = phone.directTools?.let { McpDirectTools(it) }
+        val deskTools: McpTools? = desk?.let { McpDeskTools(it, req.accessClient, req.watch, req.grantKey, directEnabled = directTools != null) { names[connection] } }
+        // DroidDive Direct Control:开关开着时,直控工具和 desk 工具并列出现(没有 desk 时只有直控)
         val tools: McpTools = when {
             deskTools != null && directTools != null -> CombinedMcpTools(deskTools, directTools)
             else -> deskTools ?: directTools ?: NoTools
@@ -298,15 +298,32 @@ object McpEndpoint : ProtocolEndpoint {
     }
 }
 
+
+/** Identitas DroidDive yang selalu membuka instructions MCP, apa pun keadaan switch. */
+internal object DroidDiveMcpText {
+    const val IDENTITY =
+        "You are connected to DroidDive, an AI agent app and Skydive alternative for this Android phone. " +
+            "It works two equal ways: (1) the internal agent inside the app, using a model and provider the user " +
+            "chose, and (2) Direct Control, where you, an external AI agent, drive the phone yourself through MCP " +
+            "with no internal model or API key needed in the app. Use whichever way the tools below offer; do not " +
+            "assume the other way is available."
+    const val DIRECT_OFF =
+        "DIRECT CONTROL IS OFF. The direct_* and phone_* tools are not available right now. If the user wants " +
+            "you to control the phone directly, ask them to turn on Direct Control in DroidDive under Connect AI, " +
+            "then reconnect. Until then, only the internal-agent tools below can be used."
+}
+
 /**
- * Arif Mika Direct Control 的 MCP 工具:direct_open/close/status 加上桥接过来的内部 phone_* 工具。
+ * DroidDive Direct Control 的 MCP 工具:direct_open/close/status 加上桥接过来的内部 phone_* 工具。
  * 定义直接用 [com.wangzan101.mika.core.remote.DirectTools] 的同一份(名字、说明、schema 原样),
  * 结果里的截图作为 MCP image content 一起回去。
  */
 private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote.DirectTools) : McpTools {
-    override val instructions: String =
-        "You are connected to DroidDive, an AI agent app and Skydive alternative for this Android phone. " +
-            "Direct Control is enabled: you, the external agent, drive the phone yourself with the direct_* " +
+    override val instructions: String = DroidDiveMcpText.IDENTITY + "\n\n" + DIRECT_SECTION
+
+    companion object {
+        const val DIRECT_SECTION =
+        "DIRECT CONTROL IS ENABLED: you, the external agent, drive the phone yourself with the direct_* " +
             "session tools and the phone_* tools, with no internal model or API key needed in the app.\n\n" +
             "PHONE CONTROL. Two modes: background (default) works on a virtual display while the user's " +
             "main screen stays free; main drives the user's own screen live for guided help and must only " +
@@ -329,6 +346,7 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "stop at once, direct_close, and only resume after asking. Risky steps (payment, sending, " +
             "calls, uninstall) return confirmation_required and can only be approved by the user on the " +
             "phone, never by you. Never ask for or print the access token."
+    }
 
     override fun definitions(): JsonArray = buildJsonArray {
         direct.tools.forEach { tool ->
@@ -356,7 +374,9 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
 
 /** 两组 MCP 工具并列:定义拼在一起,调用按名字分发。 */
 private class CombinedMcpTools(private val first: McpTools, private val second: McpTools) : McpTools {
-    override val instructions: String = first.instructions + "\n\n" + second.instructions
+    // Identitas hanya sekali di awal: bagian internal lalu bagian Direct Control.
+    override val instructions: String =
+        DroidDiveMcpText.IDENTITY + "\n\n" + McpDeskTools.INTERNAL_SECTION + "\n\n" + McpDirectTools.DIRECT_SECTION
     override fun definitions(): JsonArray = JsonArray(first.definitions() + second.definitions())
     override fun has(name: String) = first.has(name) || second.has(name)
     override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput =
@@ -365,7 +385,8 @@ private class CombinedMcpTools(private val first: McpTools, private val second: 
 
 /** 手机没接前台时:协议照常应答,没有工具。 */
 private object NoTools : McpTools {
-    override val instructions = "DroidDive on this phone cannot take messages right now. Ask the user to open DroidDive on the phone and enable Direct Control."
+    override val instructions = DroidDiveMcpText.IDENTITY + "\n\n" + DroidDiveMcpText.DIRECT_OFF +
+        " DroidDive on this phone cannot take messages right now; ask the user to open DroidDive on the phone."
     override fun definitions() = JsonArray(emptyList())
     override fun has(name: String) = false
     override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput = throw RemoteToolError("Unknown tool: $name")
