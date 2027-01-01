@@ -117,4 +117,17 @@
     <string name="connect_step_message">Setup instructions</string>
     <string name="direct_copy_agent_prompt">Copy prompt for your agent</string>
     <string name="direct_copy_agent_prompt_sub">Backup only: agents already receive full instructions over MCP when they connect. Paste this only if your agent ignores them.</string>
+    <string name="console_tagline">Skydive for Android phones</string>
+    <string name="console_status_group">Status</string>
+    <string name="console_helper_title">Phone helper</string>
+    <string name="console_helper_ready">Running — background control ready</string>
+    <string name="console_helper_not_ready">Not running — tap to set up phone control</string>
+    <string name="console_a11y_title">Accessibility</string>
+    <string name="console_a11y_ready">On — main-screen control ready</string>
+    <string name="console_a11y_not_ready">Off — tap to set up</string>
+    <string name="console_on">On</string>
+    <string name="console_off">Off</string>
+    <string name="console_connect_title">Connect AI</string>
+    <string name="console_about_title">About and updates</string>
+    <string name="console_update_ready">Version %1$s is ready</string>
 </resources>
