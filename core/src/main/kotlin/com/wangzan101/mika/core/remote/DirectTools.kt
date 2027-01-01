@@ -221,9 +221,11 @@ class DirectTools(private val port: DirectPort) {
             RemoteTool(
                 STATUS,
                 "First call after connecting: reports whether Direct Control is enabled, whether a session is " +
-                    "open and its mode, whether a Direct Chat webhook is registered, and whether an agent is " +
-                    "online. If no webhook is registered and you are not holding a direct_wait loop, set one " +
-                    "up now so Direct Chat is answered automatically.",
+                    "open and its mode, whether a Direct Chat webhook is registered, how many push " +
+                    "notification streams are open (push_subscribers), and whether an agent is online. " +
+                    "Set up a wake-up path now so Direct Chat is answered automatically, in order: " +
+                    "(1) hold the MCP push stream (GET /mcp, Accept: text/event-stream) for " +
+                    "notifications/droiddive/direct_chat, (2) direct_webhook_set, (3) a direct_wait loop.",
                 emptySchema, true,
             ),
             RemoteTool(
@@ -266,9 +268,10 @@ class DirectTools(private val port: DirectPort) {
                     "until one arrives or wait_seconds (default 25, max 55) elapses, then returns the same " +
                     "shape as direct_inbox plus timed_out and waited_ms. A watcher should call this in a " +
                     "loop for as long as you are connected and answer with direct_reply as soon as entries " +
-                    "appear, so Direct Chat replies are automatic with no polling delay. This loop is required " +
-                    "while connected unless you registered a webhook. Alternatively " +
-                    "register direct_webhook_set and let the phone push each new message to you.",
+                    "appear, so Direct Chat replies are automatic with no polling delay. Prefer the MCP " +
+                    "push stream (GET /mcp, Accept: text/event-stream, notifications/droiddive/direct_chat) " +
+                    "if you keep your connection open, or register direct_webhook_set; this loop is the " +
+                    "fallback when neither fits, and is then required while connected.",
                 schema(buildJsonObject {
                     put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 55) })
                     put("limit", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 50) })
