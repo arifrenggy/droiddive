@@ -3,7 +3,7 @@
     <string name="origin_access_title">Origin access</string>
     <string name="origin_access_sub">Control what non-owner task origins can access. Changes apply to the next task.</string>
     <string name="origin_access_origin_external_mcp">External MCP</string>
-    <string name="origin_access_origin_external_mcp_desc">Tasks sent to Mika from connected computers or remote AI clients over MCP.</string>
+    <string name="origin_access_origin_external_mcp_desc">Tasks sent to DroidDive from connected computers or remote AI clients over MCP.</string>
     <string name="origin_access_origin_trigger">Unattended triggers</string>
     <string name="origin_access_origin_trigger_desc">Scheduled tasks and background triggers running without live interaction.</string>
     <string name="origin_access_origin_guest_chat">Non-owner / group chats</string>
