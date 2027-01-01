@@ -75,8 +75,8 @@
     <string name="tool_tap">Tap</string>
     <string name="tool_type">Type text</string>
     <string name="tool_clear">Clear field</string>
-    <string name="tool_mika_status">Look at Mika’s state</string>
-    <string name="tool_mika_open_screen">Open a Mika page</string>
+    <string name="tool_mika_status">Look at DroidDive’s state</string>
+    <string name="tool_mika_open_screen">Open a DroidDive page</string>
     <string name="tool_mika_open_file">Open a file</string>
     <string name="tool_mika_notify">Send a notification</string>
     <string name="tool_mika_copy">Copy text</string>
@@ -112,10 +112,10 @@
     <string name="tool_update_directory_description">Update folder description</string>
     <string name="tool_search_settings">Search settings</string>
     <string name="tool_get_setting">Read setting</string>
-    <string name="tool_diag_health">Check Mika health</string>
+    <string name="tool_diag_health">Check DroidDive health</string>
     <string name="tool_diag_failures">List recent failures</string>
     <string name="tool_diag_run">Diagnose a run</string>
-    <string name="tool_diag_logs">Search Mika logs</string>
+    <string name="tool_diag_logs">Search DroidDive logs</string>
     <string name="tool_diag_connection">Diagnose connection</string>
     <string name="tool_diag_config_snapshot">Read config snapshot</string>
 </resources>
