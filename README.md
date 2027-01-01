@@ -1,23 +1,22 @@
 # DroidDive
 
-**Alternatif Skydive untuk ponsel Android: tangan untuk agen AI Anda — beri perintah, dan pekerjaan selesai di latar belakang, atau langsung di layar Anda.**
+**Agen AI di ponsel Anda, sekaligus alternatif Skydive untuk ponsel Android — beri perintah ke agen di dalam aplikasi, atau biarkan agen AI eksternal Anda mengendalikan ponsel lewat MCP. Pekerjaan selesai di latar belakang, atau langsung di layar Anda.**
 
-DroidDive adalah agen AI di ponsel Android dengan **dua cara kerja yang setara**, dan Anda bebas memilih salah satu atau memakai keduanya:
+DroidDive adalah **agen AI + alternatif Skydive untuk ponsel** dalam satu aplikasi, dengan **dua identitas yang setara**, dan Anda bebas memilih salah satu atau memakai keduanya:
 
-1. **Agen internal dengan model pilihan Anda** — hubungkan model dari penyedia yang didukung, lalu beri perintah dalam bahasa alami; model memahami perintah, merencanakan langkah, dan menjalankannya di ponsel.
-2. **Direct Control oleh agen AI eksternal** — agen di luar ponsel mengendalikan perangkat secara langsung melalui MCP, tanpa model internal dan tanpa API key di dalam aplikasi.
+1. **Sisi agen AI — agen internal dengan model pilihan Anda** — hubungkan model dari penyedia yang didukung, lalu beri perintah dalam bahasa alami; model memahami perintah, merencanakan langkah, dan menjalankannya di ponsel.
+2. **Sisi Skydive — Direct Control oleh agen AI eksternal** — agen di luar ponsel mengendalikan perangkat secara langsung melalui MCP, tanpa model internal dan tanpa API key di dalam aplikasi.
 
-Pada kedua cara itu, aplikasi dioperasikan, web dijelajahi, kode dijalankan, gambar dan video dibuat, panggilan dijawab dan dilakukan, serta data ponsel dibaca dan ditulis. Pekerjaan berjalan di layar virtual latar belakang sehingga Anda tetap bisa memakai ponsel seperti biasa — atau layar utama digerakkan secara langsung saat Anda butuh panduan. Direct Control hanyalah salah satu fitur: model, browser, sandbox, mini-app, panggilan, memori, dan fitur agen lainnya tetap tersedia penuh.
+Pada kedua cara itu, aplikasi dioperasikan, web dijelajahi, kode dijalankan, gambar dan video dibuat, panggilan dijawab dan dilakukan, serta data ponsel dibaca dan ditulis. Pekerjaan berjalan di layar virtual latar belakang sehingga Anda tetap bisa memakai ponsel seperti biasa — atau layar utama digerakkan secara langsung saat Anda butuh panduan. Keduanya bukan fitur tambahan: sisi agen AI (model, chat, browser, sandbox, mini-app, media, panggilan, memori) sama menonjolnya dengan sisi Skydive (Direct Control lewat MCP, mode background dan layar utama, Direct Chat). Anda bebas memakai salah satu, atau keduanya sekaligus.
 
 Android 10+ untuk chat, web, dan file · Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Versi 0.0.1 · Package `com.droiddive.id`
 
-| 📱 **Layar Anda tidak terganggu** Bekerja di layar virtual terpisah sementara Anda memakai ponsel | 🧩 **Bekerja dengan aplikasi apa pun** Membaca layar dan menemukan tombol seperti manusia, tanpa integrasi per aplikasi | 🖥️ **Dua mode layar** Latar belakang untuk kerja senyap, layar utama untuk panduan langsung | 🧠 **Model pilihan Anda** Hubungkan model sendiri, atau tanpa model sama sekali lewat Direct Control | 🔒 **Data tetap di ponsel Anda** Tanpa server perantara; aplikasi hanya berbicara ke penyedia yang Anda pilih |
-
+| 🧠 **Agen AI di ponsel** Model pilihan Anda, chat, dan tugas bahasa alami yang dikerjakan sampai selesai | 🛩️ **Alternatif Skydive** Agen AI eksternal mana pun mengendalikan ponsel lewat MCP, tanpa model internal | 📱 **Layar Anda tidak terganggu** Bekerja di layar virtual terpisah sementara Anda memakai ponsel | 🖥️ **Dua mode layar** Latar belakang untuk kerja senyap, layar utama untuk panduan langsung | 🔒 **Data tetap di ponsel Anda** Tanpa server perantara; aplikasi hanya berbicara ke penyedia yang Anda pilih |
 | --- | --- | --- | --- | --- |
 
 ## Apa yang Bisa Dilakukan untuk Anda
 
-Cukup beri perintah, lewat chat agen internal dengan model Anda atau lewat agen eksternal Anda. Contohnya:
+Cukup beri perintah — ke agen AI di dalam aplikasi dengan model Anda, atau ke agen eksternal Anda yang masuk lewat sisi Skydive. Contohnya sama-sama bisa:
 
 - **Aplikasi**: "Pesan makanan yang sama seperti terakhir kali", "Simpan tiga tempat teratas ini", "Rangkum obrolan grup hari ini" — agen membuka aplikasi di latar belakang, membaca layarnya, dan melaporkan hasilnya tanpa mengambil alih layar Anda. Login, kode verifikasi, dan pembayaran diserahkan kepada Anda.
 - **Panduan langsung**: "Tunjukkan cara mengubah pengaturan ini" — agen beralih ke mode layar utama dan menggerakkan layar Anda langkah demi langkah, dengan indikator yang jelas dan berhenti seketika saat Anda menyentuh layar.
@@ -193,7 +192,7 @@ Tool hanya terlihat saat sakelar Direct Control menyala. Langkah berisiko (pemba
 
 **Apa:** Pemeriksaan kompatibilitas bawaan yang menguji izin, helper, membuka aplikasi, membaca layar, tetap berjalan, layar Anda tidak terganggu, browser, sandbox, dan salinan aplikasi dalam waktu sekitar satu menit. **Guna:** Tahu persis apa yang berfungsi di ponsel Anda sebelum mulai. **Cara pakai:** Pengaturan › Kontrol HP › Pemeriksaan kompatibilitas.
 
-## Panggil dari Mana Saja
+## Panggil dari Mana Saja: Agen Internal atau Agen Eksternal
 
 | Dari | Caranya |
 | --- | --- |
