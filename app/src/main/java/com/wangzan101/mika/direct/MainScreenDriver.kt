@@ -102,7 +102,7 @@ class MainScreenDriver(private val app: MikaApp) {
                         .padding(horizontal = 14.dp, vertical = 7.dp))
             }
             pill = w
-            Handler(Looper.getMainLooper()).postDelayed({ if (pill === w) { w.close(); pill = null } }, 4000)
+            Handler(Looper.getMainLooper()).postDelayed({ if (pill === w) { w?.close(); pill = null } }, 4000)
         }
     }
     fun say(text: String): JsonObject { showPill(text); return ok("subtitle shown") }
