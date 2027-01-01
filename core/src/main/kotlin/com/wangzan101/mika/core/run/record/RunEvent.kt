@@ -3,7 +3,6 @@ package com.wangzan101.mika.core.run.record
 import com.wangzan101.mika.core.learn.replay.Anchors
 import com.wangzan101.mika.core.learn.replay.Selector
 import com.wangzan101.mika.core.model.takeWhole
-import com.wangzan101.mika.core.model.usage.TaskCost
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -284,7 +283,6 @@ sealed interface RunEvent {
         override val atMs: Long, val calls: Int, val unreported: Int, val inputTokens: Long, val outputTokens: Long, val cachedTokens: Long,
         val httpCalls: Int? = null, val httpUnreported: Int? = null,
         /** 费用估算(见 [com.wangzan101.mika.core.model.usage.RunCost]);旧记录里叫 deepSeekCost,照旧读出。 */
-        @kotlinx.serialization.json.JsonNames("deepSeekCost") val cost: TaskCost? = null,
     ) : RunEvent
 
     /**
@@ -305,7 +303,7 @@ sealed interface RunEvent {
         fun encode(e: RunEvent): String = json.encodeToString(serializer(), e)
 
         /** 一行记录;改名前的事件(screen_text、screen_saved)先换成现在的写法再读。 */
-        fun decode(line: String): RunEvent = json.decodeFromJsonElement(serializer(), LegacyEvents.upgrade(json.parseToJsonElement(line)))
+        fun decode(line: String): RunEvent = json.decodeFromJsonElement(serializer(), json.parseToJsonElement(line))
 
         /** 运行记录里写的地方:App 是包名,站点是「网站 域名」(和以往的记录同一写法)。 */
         fun placeLabel(p: Place?): String? = p?.let { if (it.kind == com.wangzan101.mika.core.screen.observation.PlaceKind.Site) "网站 ${it.name}" else it.name }

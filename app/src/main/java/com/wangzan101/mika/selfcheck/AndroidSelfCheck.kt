@@ -17,8 +17,6 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.Display
 import androidx.core.content.ContextCompat
-import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewCompat
 import com.wangzan101.mika.BuildConfig
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.takeWhole
@@ -34,14 +32,7 @@ import com.wangzan101.mika.cap.phone.display.LazyAgentDisplay
 import com.wangzan101.mika.cap.phone.setup.DeveloperSettings
 import com.wangzan101.mika.cap.phone.shell.ShellBinding
 import com.wangzan101.mika.cap.phone.shell.ShellService
-import com.wangzan101.mika.cap.sandbox.AndroidSandbox
-import com.wangzan101.mika.cap.sandbox.SandboxState
-import com.wangzan101.mika.cap.web.WebHost
-import com.wangzan101.mika.cap.web.WebScreen
-import com.wangzan101.mika.cap.web.WebTabPool
-import com.wangzan101.mika.core.cap.sandbox.CommandResult
 import com.wangzan101.mika.device.MainScreen
-import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
 import com.wangzan101.mika.core.selfcheck.Advice
 import com.wangzan101.mika.core.selfcheck.CheckOutcome
 import com.wangzan101.mika.core.selfcheck.CheckStatus
@@ -56,7 +47,6 @@ import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.screen.uistate.UiElement
 import com.wangzan101.mika.core.screen.uistate.UiTreeNode
-import com.wangzan101.mika.core.workspace.SandboxError
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.shell.IMikaShell
@@ -90,21 +80,12 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
     @Volatile private var shell: IMikaShell? = null
     @Volatile private var display: AgentDisplay? = null
     @Volatile private var screen: AndroidScreen? = null
-    @Volatile private var web: Web? = null
 
     /** 开跑时主屏最上面的任务;之后每到一个节点再看一次,变了的节点记下来。几项并行跑,这几处会在不同线程上读写。 */
     @Volatile private var mainBefore: Int? = null
     private val mainChanged = CopyOnWriteArrayList<String>()
     /** 虚拟屏没有自己的焦点:主屏被动到时按已知限制报部分支持。 */
     @Volatile private var focusShared = false
-
-    private class Web(val host: WebHost, val pool: WebTabPool, val screen: WebScreen) {
-        fun close() {
-            runCatching { pool.closeAll(TASK) }
-            runCatching { pool.close() }
-            runCatching { host.close() }
-        }
-    }
 
     override suspend fun facts(): DeviceFacts = withContext(Dispatchers.IO) {
         val mem = ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
@@ -134,8 +115,6 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         SelfCheck.ACTIONS -> actions()
         SelfCheck.STAYS_ALIVE -> staysAlive()
         SelfCheck.MAIN_SCREEN -> mainScreen()
-        SelfCheck.BROWSER -> browser()
-        SelfCheck.SANDBOX -> sandbox()
         SelfCheck.APP_COPIES -> appCopies()
     }
 
@@ -621,86 +600,7 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         return MainScreenOutcome.of(mainChanged.toList(), focusShared, who)
     }
 
-    // ---------- 10 内置浏览器 ----------
-
-    private suspend fun browser(): CheckOutcome {
-        if (runCatching { WebViewCompat.getCurrentWebViewPackage(app) == null }.getOrDefault(true)) return CheckOutcome.fail("no WebView on this device", Advice.NoWebView)
-        val m = metrics()
-        // 和任务一样在主线程建;建好的一定记下,收尾时关掉。访问不记进网站列表(不给 registry)
-        val built = withContext(NonCancellable + Dispatchers.Main) {
-            runCatching {
-                val host = WebHost(app, m.widthPixels, m.heightPixels, m.densityDpi)
-                try {
-                    val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(app)).build()
-                    val pool = WebTabPool(app, host, assetLoaders = listOf(loader))
-                    Web(host, pool, WebScreen(pool, TASK, host, SystemClock::uptimeMillis)).also { web = it }
-                } catch (e: Exception) {
-                    host.close()
-                    throw e
-                }
-            }
-        }
-        val w = built.getOrElse { return CheckOutcome.fail("browser could not start (${it.javaClass.simpleName})", Advice.WebFailed) }
-        val isArabic = AppLanguage.resources(app).configuration.locales[0].language == "ar"
-        val pageUrl = if (isArabic) WEB_PAGE_AR else WEB_PAGE
-        val clickedText = if (isArabic) WEB_CLICKED_AR else WEB_CLICKED
-        val nav = w.screen.navigate(pageUrl, newTab = false)
-        if (!nav.loaded) return CheckOutcome.fail("local page did not load (${nav.netError ?: "not loaded"})", Advice.WebFailed)
-        val read = w.screen.readPage(MAX_CHARS, 0, scrollLazy = false).text
-        if (!SelfCheckText.contains(read, WEB_MARKER)) return CheckOutcome.fail("page loaded but its text was not read", Advice.WebFailed)
-        val snap = w.screen.snapshot()
-        val button = snap.elements.firstOrNull { it.resourceId == WEB_BUTTON }
-            ?: return CheckOutcome.fail("text read; button not found", Advice.WebFailed)
-        w.screen.tapRef(button.ref, snap.snapshotId)
-        val clicked = poll { SelfCheckText.contains(w.screen.readPage(MAX_CHARS, 0, scrollLazy = false).text, clickedText) }
-        return if (clicked) CheckOutcome.pass("local page loaded, text read, button tap verified")
-        else CheckOutcome.fail("text read; button tap did not change the page", Advice.WebFailed)
-    }
-
-    // ---------- 11 沙箱 ----------
-
-    private suspend fun sandbox(): CheckOutcome {
-        val state = SandboxState.get(app)
-        when (val st = state.status.value) {
-            is SandboxStatus.Unsupported -> return CheckOutcome.skipped("not supported on ${Build.SUPPORTED_ABIS.firstOrNull() ?: "this device"}", Advice.SandboxUnsupported)
-            is SandboxStatus.Ready -> Unit
-            // 不为自检现装运行环境(要好几分钟);坏了的把记下的原因带出来
-            is SandboxStatus.Broken -> return CheckOutcome.partial("runtime broken: ${st.reason}", Advice.SandboxNotPrepared)
-            is SandboxStatus.Installing -> return CheckOutcome.partial("runtime preparing (${st.percent}%, ${st.step})", Advice.SandboxNotPrepared)
-            SandboxStatus.NotInstalled -> return CheckOutcome.partial("runtime not prepared (NotInstalled)", Advice.SandboxNotPrepared)
-        }
-        val box = AndroidSandbox(app, state)
-        // 命令出错(比如断网过滤装不上被拒)照实记下;取消照常往外抛
-        suspend fun run(argv: List<String>): Result<CommandResult> = try {
-            Result.success(box.run(SANDBOX_WORKSPACE, argv, null, COMMAND_MS) {})
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-        val echo = run(listOf("sh", "-c", "echo ok"))
-        val echoOk = echo.getOrNull()?.let { it.exitCode == 0 && it.output.trim() == "ok" } == true
-        val py = run(listOf("python3", "-c", "print(1+1)"))
-        val pyOk = py.getOrNull()?.let { it.exitCode == 0 && it.output.trim() == "2" } == true
-        // 失败时带上输出末尾(打码、限长):退出码 0 却没输出预期内容时,只看退出码看不出原因
-        fun what(r: Result<CommandResult>, ok: Boolean) = r.fold(
-            {
-                val head = if (it.timedOut) "timed out" else "exit ${it.exitCode}, ${it.durationMs} ms"
-                val output = if (ok) "" else SelfCheckDiagnostics.tail(it.output)?.let { o -> ", output: $o" } ?: ", no output"
-                head + output
-            },
-            // 沙箱报的错带着启动器的原话,起不来的原因全靠它
-            { e -> if (e is SandboxError) "${e.code}, ${SelfCheckDiagnostics.tail(e.message)}" else "error ${e.javaClass.simpleName}" },
-        )
-        val detail = "echo ${if (echoOk) "ok" else "failed"} (${what(echo, echoOk)}), python3 ${if (pyOk) "ok" else "failed"} (${what(py, pyOk)})"
-        return when {
-            echoOk && pyOk -> CheckOutcome.pass(detail)
-            echoOk -> CheckOutcome.partial(detail, Advice.SandboxFailed)
-            else -> CheckOutcome.fail(detail, Advice.SandboxFailed)
-        }
-    }
-
-    // ---------- 12 另一份 App ----------
+    // ---------- 10 另一份 App ----------
 
     private suspend fun appCopies(): CheckOutcome {
         val sh = shell ?: return CheckOutcome.fail("no helper", Advice.SetUpPhoneControl)
@@ -715,8 +615,6 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         withContext(NonCancellable) {
             withContext(Dispatchers.Main) {
                 runCatching { SelfCheckTargetActivity.finishOpen() }
-                web?.close()
-                web = null
             }
             withContext(Dispatchers.IO) {
                 display?.release()

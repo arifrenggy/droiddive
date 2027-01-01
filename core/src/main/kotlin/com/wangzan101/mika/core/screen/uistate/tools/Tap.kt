@@ -123,7 +123,7 @@ internal suspend fun locatedPixel(ctx: ToolContext, ref: String, snapshotId: Str
     val (p, hash) = ctx.located.get(ref, snapshotId) ?: return null
     val screen = ctx.screen
     val png = if (screen.isProtected()) null else screen.screenshotPng()
-    if (png == null || hamming(ctx.config.vision!!.ops.aHash(png), hash) > LOCATE_SCREEN_CHANGE) return null
+    if (png == null || hamming(ctx.config.imageOps!!.aHash(png), hash) > LOCATE_SCREEN_CHANGE) return null
     val s = ctx.session.peek() ?: ctx.lastOrSnapshot()
     return toPx(p.x, s.width) to toPx(p.y, s.height)
 }

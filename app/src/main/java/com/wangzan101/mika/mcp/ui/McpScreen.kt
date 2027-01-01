@@ -53,20 +53,9 @@ import kotlinx.coroutines.withContext
  * 这里把 McpRuntime 的状态读成页面快照、把按钮接回 McpRuntime,连法和鉴权都不改。刷新仍只在本页,两秒一次。
  */
 @Composable
-fun McpScreen(runtime: McpRuntime, onBack: () -> Unit, onOpenConversation: ((String) -> Unit)? = null) {
+fun McpScreen(runtime: McpRuntime, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val conversationStore = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).conversations }
-    var conversations by remember { mutableStateOf<List<com.wangzan101.mika.chat.ConversationSummary>>(emptyList()) }
-    LaunchedEffect(Unit) {
-        // 别的 AI 来过的对话:开着这页时也会有新的进来
-        while (true) {
-            conversations = withContext(Dispatchers.IO) {
-                runCatching { externalConversations(conversationStore.list(includeArchived = true)) }.getOrDefault(conversations)
-            }
-            delay(2_000)
-        }
-    }
     val enabled by runtime.settings.enabled.collectAsState()
     val usbOn by runtime.usb.enabled.collectAsState()
     val directOn by runtime.directSettings.enabled.collectAsState()
@@ -120,8 +109,8 @@ fun McpScreen(runtime: McpRuntime, onBack: () -> Unit, onOpenConversation: ((Str
     val ui0 = ConnectAiUi(state, usbOn, enabled, (state as? McpServerState.Listening)?.port ?: runtime.settings.port, addresses, token,
         tailscaleMode = tailscaleMode, tailscaleOn = tailscaleConfig.on, tailscale = tailscaleState,
         relayPaired = relayConfig.paired, relayEnabled = relayConfig.enabled, relayState = relayState,
-        publicBase = publicBase, clients = clients, tokenClients = tokenClients, code = code, conversations = conversations.size,
-        conversationList = conversations, selected = selected, direct = directOn)
+        publicBase = publicBase, clients = clients, tokenClients = tokenClients, code = code,
+        selected = selected, direct = directOn)
     // 「在对话里发给它」那段说明一次给全:令牌反正要给它,不让它连到一半再回头要。
     // 远程就绪时写明就连这台的公网地址(电脑上插着别的手机也不走数据线);没开远程时令牌给 Wi-Fi / 私有 VPN 用
     val t = token
@@ -148,17 +137,12 @@ fun McpScreen(runtime: McpRuntime, onBack: () -> Unit, onOpenConversation: ((Str
             }
             back()
         },
-        openConversation = onOpenConversation,
         openDocs = {
             val doc = if (java.util.Locale.getDefault().language == "zh") "cli.md" else "cli.en.md"
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DOCS_BASE + doc)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         },
     )
     BackHandler(enabled = stack.size > 1) { back() }
-    if (page == ConnectPage.Conversations) {
-        ExternalConversationsScreen(conversations, onOpenConversation, onBack = ::back)
-        return
-    }
     ConnectAiPage(page, ui, actions, busy, onBack = ::back, gateway = { GatewayPage(runtime) { copy(context, it) } })
     if (editingPort) PortDialog(current = ui.port, onPick = { runtime.setPort(it); editingPort = false }, onDismiss = { editingPort = false })
 }
@@ -177,7 +161,6 @@ internal fun ConnectAiPage(page: ConnectPage, ui: ConnectAiUi, actions: ConnectA
             ConnectPage.Other -> ConnectOther(ui, actions)
             ConnectPage.Gateway -> gateway()
             ConnectPage.Cli -> ConnectCli(ui, actions)
-            ConnectPage.Conversations -> Unit
         }
     }
 }
@@ -217,9 +200,9 @@ private fun PortDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Uni
 }
 
 private fun copy(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Mika", text))
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("DroidDive", text))
     Toast.makeText(context, context.getString(R.string.mcp_copied), Toast.LENGTH_SHORT).show()
 }
 
 /** 文档所在的目录。 */
-private const val DOCS_BASE = "https://github.com/wangzan101/Mika/blob/main/docs/"
+private const val DOCS_BASE = "https://github.com/arifrenggy/droiddive/blob/main/docs/"

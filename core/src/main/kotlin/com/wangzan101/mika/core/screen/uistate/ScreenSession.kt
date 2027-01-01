@@ -18,8 +18,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.roundToInt
 import com.wangzan101.mika.core.screen.vision.LocateRegistry
-import com.wangzan101.mika.core.screen.vision.Locator
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.observation.InputHints
 import com.wangzan101.mika.core.screen.observation.Look
 import com.wangzan101.mika.core.screen.observation.ObsKind
@@ -69,7 +67,6 @@ internal class ScreenSession(
     /** 最近一次读到的界面文字(几块屏共用);动作之后读到的和它一样就不再记一遍。 */
     private val lastRead: () -> String?,
     val shots: Shots,
-    vision: VisionService? = null,
     private val adaptiveVision: Boolean = false,
 ) {
     /** 手机模型结果不按元素数量截断;网页仍沿用自己的输出预算。 */
@@ -103,7 +100,6 @@ internal class ScreenSession(
     val locatedInfo = mutableMapOf<String, Located>()
     /** 上次写操作之后看过 describe:这期间的坐标点击按看图得来的点对待。 */
     var described = false
-    val locator = vision?.let { Locator(screen, it, located, surface.family) }
 
     fun clearLocated() { located.clear(); locatedInfo.clear(); described = false }
 
@@ -557,9 +553,7 @@ internal class ScreenSession(
     /** 树不够用时给模型的说明:屏上文字从哪来、怎么点;配了看图模型时再说没有字的图标怎么找;连字也读不到时说为什么、该怎么找。 */
     private fun treeHint(tree: TreeCheck, ocrStatus: String? = null): String? = when {
         quality(tree) == null -> null
-        ocrStatus != null && locator != null -> Feedback.format("tree_poor.no_text.visual", "ocr" to ocrStatus)
         ocrStatus != null -> Feedback.format("tree_poor.no_text", "ocr" to ocrStatus)
-        locator != null -> Feedback.format("tree_poor.visual", "tree_poor" to Feedback["tree_poor"])
         else -> Feedback["tree_poor"]
     }
 

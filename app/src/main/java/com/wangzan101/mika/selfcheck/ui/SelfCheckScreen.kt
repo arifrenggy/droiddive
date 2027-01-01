@@ -69,7 +69,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.wangzan101.mika.chat.ui.isActive
+import kotlinx.coroutines.isActive
 import com.wangzan101.mika.ui.openInBrowser
 import com.wangzan101.mika.cap.phone.setup.ShellGrantHints
 
@@ -86,8 +86,6 @@ object SelfCheckCopy {
             SelfCheck.ACTIONS -> R.string.selfcheck_check_actions
             SelfCheck.STAYS_ALIVE -> R.string.selfcheck_check_alive
             SelfCheck.MAIN_SCREEN -> R.string.selfcheck_check_main
-            SelfCheck.BROWSER -> R.string.selfcheck_check_browser
-            SelfCheck.SANDBOX -> R.string.selfcheck_check_sandbox
             SelfCheck.APP_COPIES -> R.string.selfcheck_check_copies
         },
     )
@@ -145,11 +143,6 @@ object SelfCheckCopy {
             Advice.KeyInjectDenied -> R.string.selfcheck_advice_key_denied
             Advice.FramesStopped -> R.string.selfcheck_advice_frames
             Advice.MainScreenChanged -> R.string.selfcheck_advice_main
-            Advice.NoWebView -> R.string.selfcheck_advice_no_webview
-            Advice.WebFailed -> R.string.selfcheck_advice_web
-            Advice.SandboxUnsupported -> R.string.selfcheck_advice_sandbox_unsupported
-            Advice.SandboxNotPrepared -> R.string.selfcheck_advice_sandbox_not_prepared
-            Advice.SandboxFailed -> R.string.selfcheck_advice_sandbox_failed
             Advice.TimedOut -> R.string.selfcheck_advice_timeout
             Advice.Error -> R.string.selfcheck_advice_error
             Advice.OutOfTime -> R.string.selfcheck_advice_out_of_time
@@ -167,7 +160,7 @@ fun SelfCheckScreen(status: SystemStatus, onBack: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as MikaApp
     val current = rememberUpdatedState(status)
-    val taskBusy by app.taskState.busy.collectAsState()
+    val taskBusy = false
     val scope = rememberCoroutineScope()
     var runner by remember { mutableStateOf<SelfCheckRunner?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -207,7 +200,7 @@ fun SelfCheckScreen(status: SystemStatus, onBack: () -> Unit) {
                             screenOffJob = scope.launch {
                                 try {
                                     withContext(Dispatchers.Default) {
-                                        AndroidSelfCheck(context) { current.value }.checkScreenOff({ app.taskState.busy.value }) { stage, result ->
+                                        AndroidSelfCheck(context) { current.value }.checkScreenOff({ false }) { stage, result ->
                                             screenOffResults.update { it + (stage to result) }
                                         }
                                     }

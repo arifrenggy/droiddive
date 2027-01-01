@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,14 +20,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.settings.PermissionLevel
 import com.wangzan101.mika.settings.PermissionRow
 import com.wangzan101.mika.settings.SystemPermission
 import com.wangzan101.mika.settings.SystemPermissions
 import com.wangzan101.mika.settings.SystemStatus
-import com.wangzan101.mika.task.TriggerRuntime
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
@@ -59,24 +55,15 @@ internal fun PermissionsScreen(
     val rows = remember(reads, status) { SystemPermissions.read(context, status) }
     var busy by remember { mutableStateOf<SystemPermission?>(null) }
     val scope = rememberCoroutineScope()
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        reads++
-        // 系统不再弹框(拒绝过两次)时请求直接回「没给」:打开应用信息页让用户自己开
-        if (result.isNotEmpty() && result.values.any { !it }) openFirst(context, appDetails(context))
-    }
 
     fun fallback(p: SystemPermission, row: PermissionRow) {
         when (p) {
             SystemPermission.Accessibility -> openFirst(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            SystemPermission.Notifications -> onFix(notificationsFix(status))
+            SystemPermission.Notifications -> onFix(Fix.AllowNotifications)
             // 受限要在应用详情的电池页里改;其余去系统标准的「电池优化」列表
             SystemPermission.Battery ->
                 if (row.level == PermissionLevel.Off) openFirst(context, appDetails(context))
                 else openFirst(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails(context))
-            SystemPermission.ExactAlarm -> openFirst(context, TriggerRuntime.exactAlarmSettings(context), appDetails(context))
-            SystemPermission.NotificationAccess -> openFirst(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            SystemPermission.Phone -> request.launch(SystemPermissions.PHONE.toTypedArray())
-            SystemPermission.Contacts -> request.launch(SystemPermissions.CONTACTS.toTypedArray())
         }
     }
 
@@ -86,13 +73,7 @@ internal fun PermissionsScreen(
         if (row.level == PermissionLevel.On) return fallback(p, row)
         busy = p
         scope.launch {
-            val done = when (p) {
-                SystemPermission.NotificationAccess -> {
-                    (context.applicationContext as MikaApp).proactive.grantViaHelper()
-                    (context.applicationContext as MikaApp).proactive.authorized()
-                }
-                else -> SystemPermissions.grantViaHelper(context, p)
-            }
+            val done = SystemPermissions.grantViaHelper(context, p)
             busy = null
             reads++
             if (!done) fallback(p, row)
@@ -104,11 +85,6 @@ internal fun PermissionsScreen(
         GroupLabel(stringResource(R.string.perm_group_work))
         GroupCard {
             rows.filter { it.permission.always && (it.used || it.permission != SystemPermission.Accessibility) }
-                .forEachIndexed { i, row -> PermissionListRow(row, i == 0, busy == row.permission) { open(row) } }
-        }
-        GroupLabel(stringResource(R.string.perm_group_features))
-        GroupCard(note = stringResource(R.string.perm_unused_foot).takeIf { rows.any { !it.used && it.level != PermissionLevel.On } }) {
-            rows.filter { !it.permission.always }
                 .forEachIndexed { i, row -> PermissionListRow(row, i == 0, busy == row.permission) { open(row) } }
         }
     }
@@ -149,30 +125,18 @@ private fun SystemPermission.icon(): ImageVector = when (this) {
     SystemPermission.Accessibility -> MikaIcons.Eye
     SystemPermission.Notifications -> MikaIcons.Bell
     SystemPermission.Battery -> MikaIcons.Leaf
-    SystemPermission.ExactAlarm -> MikaIcons.Alarm
-    SystemPermission.NotificationAccess -> MikaIcons.Ripple
-    SystemPermission.Phone -> MikaIcons.Handset
-    SystemPermission.Contacts -> MikaIcons.Book
 }
 
 private fun SystemPermission.title(): Int = when (this) {
     SystemPermission.Accessibility -> R.string.settings_a11y
     SystemPermission.Notifications -> R.string.perm_notifications
     SystemPermission.Battery -> R.string.perm_battery
-    SystemPermission.ExactAlarm -> R.string.plans_screen_off_alarm
-    SystemPermission.NotificationAccess -> R.string.perm_listener
-    SystemPermission.Phone -> R.string.perm_phone
-    SystemPermission.Contacts -> R.string.perm_contacts
 }
 
 private fun SystemPermission.purpose(): Int = when (this) {
     SystemPermission.Accessibility -> R.string.perm_a11y_sub
     SystemPermission.Notifications -> R.string.perm_notifications_sub
     SystemPermission.Battery -> R.string.perm_battery_sub
-    SystemPermission.ExactAlarm -> R.string.perm_alarm_sub
-    SystemPermission.NotificationAccess -> R.string.perm_listener_sub
-    SystemPermission.Phone -> R.string.perm_phone_sub
-    SystemPermission.Contacts -> R.string.perm_contacts_sub
 }
 
 private fun appDetails(context: Context) =

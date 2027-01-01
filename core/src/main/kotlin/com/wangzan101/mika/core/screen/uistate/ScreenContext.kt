@@ -13,7 +13,6 @@ import com.wangzan101.mika.core.tool.refExpired
 import com.wangzan101.mika.core.tool.okObj
 import com.wangzan101.mika.core.tool.switchHint
 import com.wangzan101.mika.core.screen.vision.LocateRegistry
-import com.wangzan101.mika.core.screen.vision.Locator
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -55,7 +54,6 @@ internal val ToolContext.locatedInfo: MutableMap<String, Located> get() = sessio
 internal var ToolContext.described: Boolean
     get() = session.described
     set(v) { session.described = v }
-internal val ToolContext.locator: Locator? get() = session.locator
 
 internal fun ToolContext.clearLocated() = session.clearLocated()
 

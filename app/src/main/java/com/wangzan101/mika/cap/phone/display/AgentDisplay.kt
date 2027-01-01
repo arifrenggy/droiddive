@@ -11,7 +11,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.Surface
-import com.wangzan101.mika.media.copyStridedFrame
+import com.wangzan101.mika.cap.phone.media.copyStridedFrame
 import com.wangzan101.mika.shell.IMikaShell
 import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.flow.MutableStateFlow

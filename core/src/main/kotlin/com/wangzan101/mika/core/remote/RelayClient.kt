@@ -151,7 +151,7 @@ class RelayClient(private val scope: CoroutineScope, private val handle: (HttpRe
 
         private fun reply(ws: WebSocket, id: String, response: HttpResponse) {
             if (response.body.size > MAX_BODY) {
-                reply(ws, id, RemoteTaskApi.error(502, "response_too_large", "Response exceeds relay limit"))
+                reply(ws, id, HttpResponse.error(502, "response_too_large", "Response exceeds relay limit"))
                 return
             }
             val headers = response.headers.mapKeys { it.key.lowercase() }.filterKeys { it in RESPONSE_HEADERS }

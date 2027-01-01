@@ -13,6 +13,10 @@ import android.view.Gravity
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -78,7 +82,7 @@ class MainScreenDriver(private val app: MikaApp) {
                 touchable = false,
             ) {
                 BasicText(
-                    "DroidDive · layar utama dikendalikan Muse · sentuh untuk berhenti",
+                    "DroidDive · layar utama dikendalikan agen · sentuh untuk berhenti",
                     style = TextStyle(color = Color.White, fontSize = 12.sp),
                     modifier = Modifier
                         .background(Color(0xCC111111), RoundedCornerShape(50))
@@ -88,10 +92,97 @@ class MainScreenDriver(private val app: MikaApp) {
         }
     }
 
+    private var pill: OverlayWindow? = null
+    private fun showPill(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            val service = ScreenAccessibility.instance.value ?: return@post
+            pill?.close()
+            val top = service.overlays().area().insetTop + (56 * metrics.density).toInt()
+            val w = service.overlays().open(
+                OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, y = top), touchable = false,
+            ) {
+                BasicText(text.take(120), style = TextStyle(color = Color.White, fontSize = 13.sp),
+                    modifier = Modifier.background(Color(0xE6111111), RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+            pill = w
+            Handler(Looper.getMainLooper()).postDelayed({ if (pill === w) { w?.close(); pill = null } }, 4000)
+        }
+    }
+    fun say(text: String): JsonObject { showPill(text); return ok("subtitle shown") }
+
+    private var inkMarker: OverlayWindow? = null
+    private var inkLabel: OverlayWindow? = null
+    private var ripple: OverlayWindow? = null
+
+    /**
+     * Freefall-style ink: two click-through windows — a box marker centered exactly on
+     * the normalized point, and its label offset above it. Neither takes touch.
+     */
+    fun annotate(label: String, x: Int, y: Int): JsonObject {
+        val nx = x.coerceIn(0, 999); val ny = y.coerceIn(0, 999)
+        Handler(Looper.getMainLooper()).post {
+            val service = ScreenAccessibility.instance.value ?: return@post
+            inkMarker?.close(); inkLabel?.close()
+            val cx = px(nx, width).toInt(); val cy = px(ny, height).toInt()
+            val boxPx = (44 * metrics.density).toInt()
+            val marker = service.overlays().open(
+                OverlayPlacement(Gravity.TOP or Gravity.START, x = cx - boxPx / 2, y = cy - boxPx / 2),
+                touchable = false,
+            ) {
+                Box(Modifier.size(44.dp).border(3.dp, Color(0xFF00E5FF), RoundedCornerShape(8.dp))) {
+                    Box(Modifier.align(androidx.compose.ui.Alignment.Center).size(8.dp)
+                        .background(Color(0xFF00E5FF), RoundedCornerShape(50)))
+                }
+            }
+            inkMarker = marker
+            val labelWin = service.overlays().open(
+                OverlayPlacement(Gravity.TOP or Gravity.START,
+                    x = (cx - boxPx).coerceAtLeast(0), y = (cy - boxPx - (36 * metrics.density).toInt()).coerceAtLeast(0)),
+                touchable = false,
+            ) {
+                BasicText(label.take(60), style = TextStyle(color = Color.Black, fontSize = 13.sp),
+                    modifier = Modifier.background(Color(0xFF00E5FF), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+            inkLabel = labelWin
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (inkMarker === marker) { marker?.close(); inkMarker = null }
+                if (inkLabel === labelWin) { labelWin?.close(); inkLabel = null }
+            }, 4000)
+        }
+        return ok("annotation shown")
+    }
+
+    /** Ripple ring exactly at the agent tap point (click-through). */
+    private fun showRipple(x: Int, y: Int) {
+        Handler(Looper.getMainLooper()).post {
+            val service = ScreenAccessibility.instance.value ?: return@post
+            ripple?.close()
+            val cx = px(x, width).toInt(); val cy = px(y, height).toInt()
+            val ringPx = (56 * metrics.density).toInt()
+            val win = service.overlays().open(
+                OverlayPlacement(Gravity.TOP or Gravity.START, x = cx - ringPx / 2, y = cy - ringPx / 2),
+                touchable = false,
+            ) {
+                Box(Modifier.size(56.dp).border(3.dp, Color.White, RoundedCornerShape(50))) {
+                    Box(Modifier.align(androidx.compose.ui.Alignment.Center).size(10.dp)
+                        .background(Color.White, RoundedCornerShape(50)))
+                }
+            }
+            ripple = win
+            Handler(Looper.getMainLooper()).postDelayed(
+                { if (ripple === win) { win?.close(); ripple = null } }, 900)
+        }
+    }
+
     fun close() {
         Handler(Looper.getMainLooper()).post {
-            indicator?.close()
-            indicator = null
+            indicator?.close(); indicator = null
+            pill?.close(); pill = null
+            inkMarker?.close(); inkMarker = null
+            inkLabel?.close(); inkLabel = null
+            ripple?.close(); ripple = null
         }
     }
 
@@ -215,6 +306,7 @@ class MainScreenDriver(private val app: MikaApp) {
             ?: throw RemoteToolError("phone_tap in main mode needs a ref from phone_observe, or x/y.")
         val y = element?.centerY ?: args.int("y")
             ?: throw RemoteToolError("phone_tap in main mode needs a ref from phone_observe, or x/y.")
+        showRipple(x, y)
         val sent = gesture(listOf(px(x, width) to px(y, height)), 90)
         return buildJsonObject { put("ok", sent); put("mode", "main"); put("x", x); put("y", y) }
     }

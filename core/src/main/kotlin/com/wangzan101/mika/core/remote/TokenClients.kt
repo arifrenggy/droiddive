@@ -158,3 +158,5 @@ class TokenClients(
         fun normalize(raw: String?): String = raw?.trim()?.substringBefore('/')?.trim()?.takeWhole(64).orEmpty()
     }
 }
+
+enum class RemoteTransport { Usb, Network, Relay }

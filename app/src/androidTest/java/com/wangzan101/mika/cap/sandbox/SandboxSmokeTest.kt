@@ -120,7 +120,7 @@ class SandboxSmokeTest {
                 return
             }
             if (dest.exists()) RootfsExtractor.deleteTree(dest)
-            context.assets.open(BundledRuntime.ASSET).use { RootfsExtractor.extractTar(XZInputStream(it.buffered()), dest) }
+            RootfsDownload.open(context).use { RootfsExtractor.extractTar(XZInputStream(it.buffered()), dest) }
             ProotDevices.prepareRootfsDev(dest, AndroidFdSys.gate)
             marker.writeText(BundledRuntime.VERSION)
         }

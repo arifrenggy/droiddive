@@ -18,10 +18,6 @@ data class SystemStatus(
     val builtinShell: BuiltinShellStatus,
     val accessibility: AccessibilityState,
     val notificationsAllowed: Boolean,
-    /** 「需要你处理」通知频道被用户或系统调到了高优先级以下(不弹出、可能不响)。 */
-    val attentionLowered: Boolean = false,
-    /** 「任务结果」通知频道同理。 */
-    val resultLowered: Boolean = false,
     /** 「配对」通知频道:配对码填在这里,被关掉或调成不弹出时引导页要说。 */
     val pairingChannel: PairingChannelHealth = PairingChannelHealth.Ready,
     /** 系统「开发者选项」开着。 */
@@ -58,11 +54,8 @@ sealed interface Problem {
     data class PhoneHelper(val status: BuiltinShellStatus) : Problem
     /** [userLocked] 为真时没在运行是因为开机后还没解锁过;[restrictedSettings] 为真时系统可能阻止绑定。 */
     data class Accessibility(val state: AccessibilityState, val userLocked: Boolean = false, val restrictedSettings: Boolean = false) : Problem
-    data object NoModel : Problem
     /** 不挡任务,只是看不到进度和「需要你」提醒。 */
     data object NotificationsOff : Problem
-    /** 「需要你处理」(接管、提问、确认)或「任务结果」的通知被调低了,不弹出,可能看不到;[attention]、[result] 说明是哪个。 */
-    data class AttentionLowered(val attention: Boolean, val result: Boolean) : Problem
     /** 不挡任务:安卓 12、13 的虚拟屏没有独立焦点,后台操作可能让主屏的输入焦点短暂丢失。 */
     data object FocusMayLeak : Problem
 }
@@ -73,7 +66,7 @@ object Prerequisites {
     const val MIN_SDK = 31
     /** 安卓 14 起虚拟屏能有自己的焦点,不再影响主屏。 */
     const val OWN_FOCUS_SDK = 34
-    private fun isWarning(p: Problem) = p == Problem.NotificationsOff || p == Problem.FocusMayLeak || p is Problem.AttentionLowered
+    private fun isWarning(p: Problem) = p == Problem.NotificationsOff || p == Problem.FocusMayLeak
 
     data class Check(val problems: List<Problem>) {
         /** 挡住任务的问题。手机操作的系统版本、内置助手、无障碍只在操作手机 App 时需要。 */
@@ -90,7 +83,7 @@ object Prerequisites {
 
     private fun phoneOnly(p: Problem) = p is Problem.SystemTooOld || p is Problem.PhoneHelper || p is Problem.Accessibility
 
-    fun check(status: SystemStatus, hasMainModel: Boolean): Check = Check(
+    fun check(status: SystemStatus): Check = Check(
         buildList {
             if (status.sdkInt < MIN_SDK) add(Problem.SystemTooOld)
             // 安卓 12 以下手机功能不可用,已由 SystemTooOld 说明
@@ -100,9 +93,7 @@ object Prerequisites {
             if (status.sdkInt >= MIN_SDK && status.accessibility != AccessibilityState.On) {
                 add(Problem.Accessibility(status.accessibility, status.userLocked, status.restrictedSettings))
             }
-            if (!hasMainModel) add(Problem.NoModel)
             if (!status.notificationsAllowed) add(Problem.NotificationsOff)
-            else if (status.attentionLowered || status.resultLowered) add(Problem.AttentionLowered(status.attentionLowered, status.resultLowered))
             if (status.sdkInt in MIN_SDK until OWN_FOCUS_SDK) add(Problem.FocusMayLeak)
         },
     )

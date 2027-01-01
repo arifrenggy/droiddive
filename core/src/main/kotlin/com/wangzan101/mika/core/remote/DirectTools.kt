@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * DroidDive Direct Control: an external agent (Muse) drives the phone
+ * DroidDive Direct Control: an external agent drives the phone
  * directly through MCP, with no internal model in the loop. The internal phone tools are
  * bridged with their original names, descriptions and JSON Schemas, and executed through
  * the same dispatcher/executor a Mika task uses, so safety gates, pacing and the
@@ -52,23 +52,31 @@ interface DirectPort {
     /** Run one allowlisted internal phone tool by name with JSON arguments. */
     suspend fun callTool(name: String, args: JsonObject): DirectResult
 
-    /**
-     * Direct Chat / Muse provider inbox: requests the user (or an app feature that
-     * would normally call a model) left for the external agent. [args] may carry
-     * "limit" and "kind". Reading does not consume; answering does.
-     */
-    suspend fun inbox(args: JsonObject): JsonObject
+    /** Next queued voice command (long-poll up to waitSeconds), or empty. */
+    suspend fun nextVoiceCommand(waitSeconds: Int): JsonObject =
+        buildJsonObject { put("ok", true); put("command", kotlinx.serialization.json.JsonNull) }
+    fun finishVoiceCommand(id: String, ok: Boolean, note: String): JsonObject =
+        buildJsonObject { put("ok", true) }
+    /** Subtitle pill on the main screen (Reflex/Freefall pattern). Main session only. */
+    fun say(text: String): JsonObject = buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    /** Ink annotation label on the main screen. Main session only. */
+    fun annotate(label: String, x: Int, y: Int): JsonObject = buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    /** Privacy Mode for this session: blocks screenshot and element reads. Auto-off on close. */
+    fun privacy(enabled: Boolean): JsonObject = buildJsonObject { put("ok", true); put("privacy_mode", enabled) }
+    /** Numbered OCR targets from the current screen (local ML Kit). */
+    suspend fun ocrTargets(): JsonObject = buildJsonObject { put("ok", false); put("error", "ocr_unavailable") }
+    /** Tap a numbered OCR target from the last direct_ocr_targets call. */
+    suspend fun tapTarget(n: Int): JsonObject = buildJsonObject { put("ok", false); put("error", "ocr_unavailable") }
+    /** Schedule a tap after delayMs (max 30s); cancelled when the session closes. */
+    fun futureTap(delayMs: Long, x: Int, y: Int): JsonObject = buildJsonObject { put("ok", false); put("error", "future_tap_unavailable") }
+    /** Route memory: remember/list/forget/run named step sequences. Save only with user consent. */
+    suspend fun route(action: String, name: String, steps: JsonArray?): JsonObject =
+        buildJsonObject { put("ok", false); put("error", "route_unavailable") }
+    /** Health checklist + recent refusal diagnostics. */
+    fun health(): JsonObject = status()
+    /** Short audible chime: done, error or attention. */
+    fun chime(kind: String): JsonObject = buildJsonObject { put("ok", true); put("kind", kind) }
 
-    /** Answer one inbox request by "id" with "text"; the reply shows in the app chat. */
-    suspend fun reply(args: JsonObject): JsonObject
-
-    /**
-     * Long-poll the inbox: hold the call until a pending request exists or
-     * "wait_seconds" (default 25, max 55) elapses, then return like [inbox]
-     * plus "timed_out" and "waited_ms". Lets a watcher wake instantly when
-     * the user sends a Direct Chat message instead of polling on a timer.
-     */
-    suspend fun waitInbox(args: JsonObject): JsonObject
 }
 
 class DirectTools(private val port: DirectPort) {
@@ -83,11 +91,59 @@ class DirectTools(private val port: DirectPort) {
         CLOSE -> DirectResult(port.close())
         STATUS -> DirectResult(port.status())
         BATCH -> batch(args)
-        INBOX -> DirectResult(port.inbox(args))
-        REPLY -> DirectResult(port.reply(args))
-        WAIT -> DirectResult(port.waitInbox(args))
+        COMMAND_WAIT -> DirectResult(port.nextVoiceCommand(
+            (args["wait_seconds"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 25).coerceIn(0, 55)))
+        SAY -> DirectResult(port.say(args["text"]?.jsonPrimitive?.contentOrNull ?: ""))
+        ANNOTATE -> DirectResult(port.annotate(
+            args["label"]?.jsonPrimitive?.contentOrNull ?: "",
+            args["x"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 500,
+            args["y"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 500))
+        PRIVACY -> DirectResult(port.privacy(args["enabled"]?.jsonPrimitive?.booleanOrNull ?: true))
+        OCR_TARGETS -> DirectResult(port.ocrTargets())
+        TAP_TARGET -> DirectResult(port.tapTarget(args["n"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: -1))
+        FUTURE_TAP -> DirectResult(port.futureTap(
+            (args["delay_ms"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 1000L).coerceIn(0, 30_000),
+            args["x"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 500,
+            args["y"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 500))
+        FAST -> fast(args)
+        ROUTE -> routeCall(args)
+        HEALTH -> DirectResult(port.health())
+        CHIME -> DirectResult(port.chime(args["kind"]?.jsonPrimitive?.contentOrNull ?: "done"))
+        COMMAND_DONE -> DirectResult(port.finishVoiceCommand(
+            args["id"]?.jsonPrimitive?.contentOrNull ?: "",
+            args["ok"]?.jsonPrimitive?.booleanOrNull ?: true,
+            args["note"]?.jsonPrimitive?.contentOrNull ?: ""))
         in ALLOWLIST -> port.callTool(name, args)
         else -> throw RemoteToolError("Unknown tool: $name")
+    }
+
+    /** Fast dispatch whitelist: one common action, no batch overhead. */
+    private suspend fun fast(args: JsonObject): DirectResult {
+        val action = args["action"]?.jsonPrimitive?.contentOrNull ?: ""
+        return when (action) {
+            "observe" -> port.callTool("phone_observe", JsonObject(emptyMap()))
+            "home", "back", "recents", "notifications" ->
+                port.callTool("phone_press_key", buildJsonObject { put("key", action) })
+            "launch" -> {
+                val pkg = args["package"]?.jsonPrimitive?.contentOrNull
+                    ?: throw RemoteToolError("direct_fast launch needs a package.")
+                port.callTool("phone_launch_app", buildJsonObject { put("package", pkg) })
+            }
+            else -> throw RemoteToolError("direct_fast action must be observe, home, back, recents, notifications or launch.")
+        }
+    }
+
+    private suspend fun routeCall(args: JsonObject): DirectResult {
+        val action = args["action"]?.jsonPrimitive?.contentOrNull ?: "list"
+        val name = args["name"]?.jsonPrimitive?.contentOrNull ?: ""
+        val steps = args["steps"] as? JsonArray
+        if (action == "run") {
+            val stored = port.route("get", name, null)
+            val storedSteps = stored["steps"] as? JsonArray
+                ?: return DirectResult(buildJsonObject { put("ok", false); put("error", "route_not_found"); put("name", name) })
+            return batch(buildJsonObject { put("steps", storedSteps); put("stop_on_error", true) })
+        }
+        return DirectResult(port.route(action, name, steps))
     }
 
     /**
@@ -101,6 +157,8 @@ class DirectTools(private val port: DirectPort) {
             ?: throw RemoteToolError("direct_batch needs a \"steps\" array of {tool, arguments}.")
         if (steps.isEmpty()) throw RemoteToolError("direct_batch steps is empty.")
         val stopOnError = args["stop_on_error"]?.jsonPrimitive?.booleanOrNull ?: true
+        val wantDiff = args["diff"]?.jsonPrimitive?.booleanOrNull ?: false
+        val before = if (wantDiff) elementNames(runCatching { port.callTool("phone_observe", JsonObject(emptyMap())).structured }.getOrNull()) else emptySet()
         val results = mutableListOf<JsonObject>()
         var image: ByteArray? = null
         var failedAt = -1
@@ -122,24 +180,57 @@ class DirectTools(private val port: DirectPort) {
                 onSuccess = { it.structured },
                 onFailure = { buildJsonObject { put("ok", false); put("error", it.message ?: "step_failed") } },
             )
+            val expect = step?.get("expect") as? JsonObject
+            val assertion = expect?.let { checkExpect(it, structured) }
             results += buildJsonObject {
                 put("step", index); put("tool", tool)
                 structured.forEach { (k, v) -> put(k, v) }
+                assertion?.let { put("assertion", it) }
             }
-            val ok = structured["ok"]?.jsonPrimitive?.booleanOrNull
+            val ok = if (assertion != null && assertion["ok"]?.jsonPrimitive?.booleanOrNull == false) false
+                else structured["ok"]?.jsonPrimitive?.booleanOrNull
             val refused = structured["executed"]?.jsonPrimitive?.booleanOrNull == false
             if (result.isFailure || ok == false || refused) {
                 failedAt = index
                 if (stopOnError) break
             }
         }
+        val after = if (wantDiff) elementNames(runCatching { port.callTool("phone_observe", JsonObject(emptyMap())).structured }.getOrNull()) else emptySet()
         return DirectResult(buildJsonObject {
             put("ok", failedAt < 0)
+            if (wantDiff) put("diff", buildJsonObject {
+                put("added", buildJsonArray { (after - before).take(50).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                put("removed", buildJsonArray { (before - after).take(50).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            })
             put("steps_run", results.size)
             put("steps_total", steps.size)
             if (failedAt >= 0) put("failed_step", failedAt)
             put("results", JsonArray(results))
         }, image)
+    }
+
+    private fun elementNames(observe: JsonObject?): Set<String> {
+        val elements = observe?.get("elements") as? JsonArray ?: return emptySet()
+        return elements.mapNotNull { (it as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull }
+            .filter { it.isNotBlank() }.toSet()
+    }
+
+    private fun checkExpect(expect: JsonObject, structured: JsonObject): JsonObject {
+        val failures = mutableListOf<String>()
+        expect["text_contains"]?.jsonPrimitive?.contentOrNull?.let { needle ->
+            if (!structured.toString().contains(needle, ignoreCase = true)) failures += "text_contains:$needle"
+        }
+        expect["app"]?.jsonPrimitive?.contentOrNull?.let { app ->
+            val current = structured["currentApp"]?.jsonPrimitive?.contentOrNull ?: ""
+            if (current != app) failures += "app:$app!=$current"
+        }
+        expect["ok"]?.jsonPrimitive?.booleanOrNull?.let { wanted ->
+            if ((structured["ok"]?.jsonPrimitive?.booleanOrNull ?: true) != wanted) failures += "ok:$wanted"
+        }
+        return buildJsonObject {
+            put("ok", failures.isEmpty())
+            if (failures.isNotEmpty()) put("failures", buildJsonArray { failures.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        }
     }
 
     /** Structured-only result, for the HTTP API sharing [PhoneTools]. */
@@ -150,9 +241,18 @@ class DirectTools(private val port: DirectPort) {
         const val CLOSE = "direct_close"
         const val STATUS = "direct_status"
         const val BATCH = "direct_batch"
-        const val INBOX = "direct_inbox"
-        const val REPLY = "direct_reply"
-        const val WAIT = "direct_wait"
+        const val COMMAND_WAIT = "direct_command_wait"
+        const val COMMAND_DONE = "direct_command_done"
+        const val SAY = "direct_say"
+        const val ANNOTATE = "direct_annotate"
+        const val PRIVACY = "direct_privacy"
+        const val OCR_TARGETS = "direct_ocr_targets"
+        const val TAP_TARGET = "direct_tap_target"
+        const val FUTURE_TAP = "direct_future_tap"
+        const val FAST = "direct_fast"
+        const val ROUTE = "direct_route"
+        const val HEALTH = "direct_health"
+        const val CHIME = "direct_chime"
         const val MAX_BATCH_STEPS = 30
 
         /** Phase-2 allowlist: core phone control on the background display. */
@@ -189,7 +289,8 @@ class DirectTools(private val port: DirectPort) {
                     "virtual display while the user's main screen stays free. mode=main drives the user's own " +
                     "screen live, like Reflex, for guided help the user watches; only open it when the user " +
                     "asked for that, and stop as soon as the user touches the screen. Call this before phone_* " +
-                    "tools. Fails while a Mika agent task is using the phone display. The session closes " +
+                    "tools, then phone_observe, act, verify, and direct_close when done. Prefer one " +
+                    "direct_batch for a predictable sequence. The session closes " +
                     "itself after a few idle minutes.",
                 schema(buildJsonObject {
                     put("mode", buildJsonObject {
@@ -208,7 +309,8 @@ class DirectTools(private val port: DirectPort) {
             ),
             RemoteTool(
                 STATUS,
-                "Report whether Direct Control is enabled on the phone, whether a session is open, and its mode.",
+                "First call after connecting: reports whether Direct Control is enabled and whether a " +
+                    "session is open and its mode. Then direct_open, phone_observe, act, verify, direct_close.",
                 emptySchema, true,
             ),
             RemoteTool(
@@ -216,7 +318,9 @@ class DirectTools(private val port: DirectPort) {
                 "Run a predictable sequence of phone_* Direct tools in one call, on-device, through the same " +
                     "safety gates as single calls (risky steps still need on-phone confirmation). Use the fast " +
                     "method: one phone_observe, one direct_batch, one verification. Returns per-step results " +
-                    "and stops at the first failed or refused step unless stop_on_error is false.",
+                    "and stops at the first failed or refused step unless stop_on_error is false. A step may carry " +
+                    "expect {text_contains, app, ok} asserted after it runs; diff:true adds an element-name " +
+                    "diff of the screen before and after the batch.",
                 schema(buildJsonObject {
                     put("steps", buildJsonObject {
                         put("type", "array"); put("maxItems", MAX_BATCH_STEPS)
@@ -225,46 +329,84 @@ class DirectTools(private val port: DirectPort) {
                             put("properties", buildJsonObject {
                                 put("tool", buildJsonObject { put("type", "string") })
                                 put("arguments", buildJsonObject { put("type", "object") })
+                                put("expect", buildJsonObject { put("type", "object")
+                                    put("description", "Assertion after the step: text_contains, app, ok") })
                             })
                             put("required", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("tool")) })
                             put("additionalProperties", false)
                         })
                     })
                     put("stop_on_error", buildJsonObject { put("type", "boolean") })
+                    put("diff", buildJsonObject { put("type", "boolean")
+                        put("description", "Include element-name diff before/after the batch") })
                 }, listOf("steps")), false,
             ),
             RemoteTool(
-                INBOX,
-                "Read pending Direct Chat / Muse provider requests: messages the user typed in the app chat " +
-                    "(kind=chat) and structured model requests from app features (kind=vision, media, agent, " +
-                    "transcribe, tts, summary, miniapp) that the external agent answers instead of an internal " +
-                    "model. Reading does not consume them; direct_reply answers one.",
+                COMMAND_WAIT,
+                "Wait for the user's next spoken command (press-to-talk in the app). Long-polls up to " +
+                    "wait_seconds (max 55). Returns {command:{id,text}} or command:null. When you get a " +
+                    "command, execute it with Direct Control phone_* tools, then report with direct_command_done. " +
+                    "Keep this loop running to receive voice commands.",
                 schema(buildJsonObject {
-                    put("limit", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 50) })
-                    put("kind", buildJsonObject { put("type", "string") })
-                    put("include_answered", buildJsonObject { put("type", "boolean") })
+                    put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 0); put("maximum", 55) })
                 }), true,
             ),
-            RemoteTool(
-                WAIT,
-                "Wait for a pending Direct Chat / Muse provider request without polling: holds the call " +
-                    "until one arrives or wait_seconds (default 25, max 55) elapses, then returns the same " +
-                    "shape as direct_inbox plus timed_out and waited_ms. A watcher should call this in a " +
-                    "loop and answer with direct_reply as soon as entries appear.",
+            RemoteTool(SAY,
+                "Show a short subtitle pill on the user's main screen (status or guidance). Main-screen session only; auto-hides. Not a chat channel.",
+                schema(buildJsonObject { put("text", buildJsonObject { put("type", "string") }) }, listOf("text")), false),
+            RemoteTool(ANNOTATE,
+                "Show a short ink label near normalized x/y (0-999) on the main screen to point without tapping. Main-screen session only; auto-hides.",
                 schema(buildJsonObject {
-                    put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 55) })
-                    put("limit", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 50) })
-                    put("kind", buildJsonObject { put("type", "string") })
-                }), true,
-            ),
+                    put("label", buildJsonObject { put("type", "string") })
+                    put("x", buildJsonObject { put("type", "integer") }); put("y", buildJsonObject { put("type", "integer") })
+                }, listOf("label")), false),
+            RemoteTool(PRIVACY,
+                "Turn Privacy Mode on/off for this session. While on, phone_screenshot and element reads are blocked (privacy_mode error). Turns off automatically when the session closes.",
+                schema(buildJsonObject { put("enabled", buildJsonObject { put("type", "boolean") }) }), false),
+            RemoteTool(OCR_TARGETS,
+                "Read the current screen with on-device OCR and return numbered text targets {n, text, center, bounds}. " +
+                    "Use when the accessibility tree is sparse; then direct_tap_target n. Blocked by Privacy Mode and the screenshot quota.",
+                emptySchema, true),
+            RemoteTool(TAP_TARGET,
+                "Tap numbered OCR target n from the last direct_ocr_targets call.",
+                schema(buildJsonObject { put("n", buildJsonObject { put("type", "integer") }) }, listOf("n")), false),
+            RemoteTool(FUTURE_TAP,
+                "Schedule a tap at normalized x/y (0-999) after delay_ms (max 30000), e.g. to dismiss a splash screen. " +
+                    "Cancelled automatically when the session closes or the user takes over the main screen.",
+                schema(buildJsonObject {
+                    put("delay_ms", buildJsonObject { put("type", "integer") })
+                    put("x", buildJsonObject { put("type", "integer") }); put("y", buildJsonObject { put("type", "integer") })
+                }, listOf("x", "y")), false),
+            RemoteTool(FAST,
+                "Fast dispatch whitelist for one common action without batch overhead: observe, home, back, recents, " +
+                    "notifications, or launch (with package). Same safety gates as the phone_* tools.",
+                schema(buildJsonObject {
+                    put("action", buildJsonObject { put("type", "string") })
+                    put("package", buildJsonObject { put("type", "string") })
+                }, listOf("action")), false),
+            RemoteTool(ROUTE,
+                "Route memory: remember/list/forget/run a named sequence of phone_* steps. Only remember a route when the " +
+                    "user explicitly agreed to save it. run executes the stored steps like direct_batch with the same safety gates.",
+                schema(buildJsonObject {
+                    put("action", buildJsonObject { put("type", "string") })
+                    put("name", buildJsonObject { put("type", "string") })
+                    put("steps", buildJsonObject { put("type", "array") })
+                }, listOf("action")), false),
+            RemoteTool(HEALTH,
+                "Health checklist: Direct Control switch, session, accessibility, phone helper, privacy mode, screenshot " +
+                    "quota, plus recent refusal diagnostics with hints. Call this when a tool fails unexpectedly.",
+                emptySchema, true),
+            RemoteTool(CHIME,
+                "Play a short chime on the phone: done, error or attention. Use sparingly to signal completion.",
+                schema(buildJsonObject { put("kind", buildJsonObject { put("type", "string") }) }), false),
             RemoteTool(
-                REPLY,
-                "Answer one direct_inbox request by id. For kind=chat the reply appears in the app conversation. " +
-                    "Use this after reading the inbox; never invent an id.",
+                COMMAND_DONE,
+                "Report a voice command finished (ok true/false, short note shown to the user).",
                 schema(buildJsonObject {
                     put("id", buildJsonObject { put("type", "string") })
-                    put("text", buildJsonObject { put("type", "string") })
-                }, listOf("id", "text")), false,
+                    put("ok", buildJsonObject { put("type", "boolean") })
+                    put("note", buildJsonObject { put("type", "string") })
+                }, listOf("id")), false,
             ),
         )
 

@@ -44,7 +44,6 @@ import com.wangzan101.mika.ui.components.LocalFocusTarget
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import com.wangzan101.mika.ui.theme.MikaIcons
-import com.wangzan101.mika.memory.ui.Link
 import com.wangzan101.mika.core.cap.phone.OperatingPace
 
 /**
@@ -100,7 +99,7 @@ fun PhoneOpsScreen(
     scrollState: ScrollState = rememberScrollState(),
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRefreshShizuku() }
-    val check = Prerequisites.check(status, hasMainModel = true)
+    val check = Prerequisites.check(status)
     PageScaffold(stringResource(R.string.settings_phone_ops), onBack, scrollState = scrollState) {
         val modern = status.sdkInt >= Prerequisites.MIN_SDK
         PhoneOpsStatusCard(status, check.problems, onProblem)
@@ -174,7 +173,7 @@ private fun WorkRows(
             ListRow(
                 MikaIcons.Route, label, stringResource(R.string.dev_autonomy_sub), first = takeFirst(),
                 onClick = { onAutonomous(!on) },
-                modifier = Modifier.focusHighlightTarget(SettingsFocusKey.AUTONOMOUS),
+                
             ) {
                 MikaSwitch(on, onAutonomous, Modifier.testTag("work-autonomous").semantics { contentDescription = label })
             }

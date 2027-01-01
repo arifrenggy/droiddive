@@ -57,27 +57,6 @@ class FixAttemptTracker(
         return AttemptDecision.Allowed(attempt = next, maxAttempts = maxFixAttempts, repeatedSameValue = repeated)
     }
 
-    /** 按实际服务 ID 统一计数。批量探测先整体检查，拒绝时不消耗其他服务的次数。 */
-    @Synchronized
-    fun reserveProbes(targets: List<ConnectionDiagnosis>): AttemptDecision.LimitReached? {
-        val keys = targets.filter { it.enabled && it.targetType in setOf("mcp", "provider") }
-            .map { "${it.targetType}:${it.targetId}".lowercase(Locale.ROOT) }.distinct()
-        for (key in keys) {
-            val current = probeCounts[key] ?: 0
-            if (current >= maxProbeAttempts) {
-                return AttemptDecision.LimitReached(
-                    target = key,
-                    attempts = current,
-                    maxAttempts = maxProbeAttempts,
-                    message = "Live probe limit reached ($current/$maxProbeAttempts) for '$key' in this run. " +
-                        "Avoid retry storms; use existing evidence or report the current state honestly.",
-                )
-            }
-        }
-        for (key in keys) probeCounts[key] = (probeCounts[key] ?: 0) + 1
-        return null
-    }
-
     @Synchronized
     fun fixCount(targetId: String): Int = fixCounts[targetId.trim().lowercase(Locale.ROOT)] ?: 0
 

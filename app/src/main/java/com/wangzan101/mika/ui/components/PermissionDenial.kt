@@ -5,7 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
-import com.wangzan101.mika.browser.ui.findActivity
+import android.app.Activity
+import android.content.ContextWrapper
 
 /**
  * 运行时权限被拒过的记号，和「系统不再弹框、只能去 App 信息页打开」的判定，各入口通用（麦克风、相机、照片……）。
@@ -42,3 +43,13 @@ internal class PermissionDenial(
 internal fun appDetailsIntent(context: Context): Intent =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+/** Unwrap a Context to its Activity, if any. */
+internal fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return ctx as? Activity
+}

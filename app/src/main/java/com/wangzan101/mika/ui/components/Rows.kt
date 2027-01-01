@@ -94,7 +94,7 @@ import kotlin.math.roundToInt
 /** 分组小标题:13 / 500,辅助文字色。往里缩 16,和卡片里的图标、文字起点对齐(不停在卡片外沿)。 */
 @Composable
 fun GroupLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp), style = MikaType.Label, color = MikaTheme.colors.ink3)
+    Text(text.uppercase(), modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp), style = MikaType.Label, color = MikaTheme.colors.ink)
 }
 
 /** 分组下面的说明,和卡片里的文字对齐。 */

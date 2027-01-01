@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DroidDive logo: kepala robot saja, sisanya transparan. Vektor, hitam putih. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M52,26 L56,26 L56,36 L52,36 Z M54,16 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 M24,50 L30,50 L30,64 L24,64 Z M78,50 L84,50 L84,64 L78,64 Z M42,36 L66,36 A12,12 0 0,1 78,48 L78,66 A12,12 0 0,1 66,78 L42,78 A12,12 0 0,1 30,66 L30,48 A12,12 0 0,1 42,36 Z M44,51.5 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 M64,51.5 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 M47,65 L61,65 A2.5,2.5 0 0,1 61,70 L47,70 A2.5,2.5 0 0,1 47,65 Z" />
+</vector>

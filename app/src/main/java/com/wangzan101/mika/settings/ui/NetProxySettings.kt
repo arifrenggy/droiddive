@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
-import com.wangzan101.mika.cap.web.WebProxy
 import com.wangzan101.mika.core.net.ProxyAddress
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.NetProxyStore
@@ -38,19 +37,6 @@ object NetProxyCopy {
     /** 高级那一行右边:没设写「未设置」,设了写地址。 */
     fun value(proxy: String): String = NetProxyStore.display(proxy).ifEmpty { tr(R.string.settings_not_set) }
 
-    /**
-     * 那一行下面的说明:平时不写;只给容器用的写法、浏览器用不上时照实说。
-     * [browser] 为空表示还没查出浏览器这边的情况。
-     */
-    fun subtitle(proxy: String, browser: WebProxy.Mode?): String? {
-        val address = ProxyAddress.parse(proxy)
-        return when {
-            address != null && !address.forApp -> tr(R.string.net_proxy_container_only)
-            browser == WebProxy.Mode.Unsupported -> tr(R.string.net_proxy_browser_unsupported)
-            browser == WebProxy.Mode.SocksWithCredentials -> tr(R.string.net_proxy_browser_socks_auth)
-            else -> null
-        }
-    }
 }
 
 /** 改网络代理:一个输入框,空着表示不用;写得不对时就地说怎么写,不存。 */

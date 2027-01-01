@@ -11,12 +11,12 @@ const val PHONE = "phone"
 const val PHONE_SNAPSHOT_PREFIX = "p"
 
 /** 手机那一套屏幕工具:经验路线只记手机上的做法。 */
-internal val PHONE_FAMILY = ScreenFamily(PHONE, snapshotPrefix = PHONE_SNAPSHOT_PREFIX, routable = true, sandboxCallable = true, ownPrompts = setOf("observe", "back", "scroll", "type_text", "clear_text"))
+internal val PHONE_FAMILY = ScreenFamily(PHONE, snapshotPrefix = PHONE_SNAPSHOT_PREFIX, routable = true, sandboxCallable = false, ownPrompts = setOf("observe", "back", "scroll", "type_text", "clear_text"))
 
 /** 手机专属的工具。 */
 internal interface PhoneTool : AgentTool {
     override val capability: String get() = PHONE
-    override val sandboxCallable: Boolean get() = true
+    override val sandboxCallable: Boolean get() = false
 }
 
 /**
@@ -26,7 +26,6 @@ internal interface PhoneTool : AgentTool {
 internal object PhoneGroup {
     val tools: List<AgentTool> = ScreenTool.of(PHONE_FAMILY) + listOf(
         PhoneQuery, PhoneFind, PhoneExtract, PhoneCollect, PhoneWait, PhoneEventTool,
-        PhoneDialog, PhoneGesture, SetWheel, PhoneRun, DoEach, PhoneCommand, ListApps, LaunchApp, TakeUserApp, PresentToUser, AppAfterTask, ShareText, ShareAudio, ShareImage, ShareVideo, OpenLink,
-        SetAlarm, SetTimer, ShowAlarms, AddCalendarEvent, BulkAddCalendarEvents,
+        PhoneDialog, PhoneGesture, SetWheel, PhoneRun, PhoneCommand, ListApps, LaunchApp, TakeUserApp, PresentToUser, AppAfterTask, ShareText, OpenLink,
     )
 }

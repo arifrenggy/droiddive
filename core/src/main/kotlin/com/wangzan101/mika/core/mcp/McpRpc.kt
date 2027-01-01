@@ -1,13 +1,11 @@
 package com.wangzan101.mika.core.mcp
 
 import com.wangzan101.mika.core.model.takeWhole
-import com.wangzan101.mika.core.remote.ExternalDesk
 import com.wangzan101.mika.core.remote.RemoteAccess
 import com.wangzan101.mika.core.remote.HttpResponse
 import com.wangzan101.mika.core.remote.HttpRequest
 import com.wangzan101.mika.core.remote.PhoneTools
 import com.wangzan101.mika.core.remote.ProtocolEndpoint
-import com.wangzan101.mika.core.remote.RemoteTaskService
 import com.wangzan101.mika.core.remote.RemoteToolError
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -25,12 +23,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.util.Base64
 
-/**
- * MCP 的 JSON-RPC 处理(Streamable HTTP 传输,只回单个 JSON,不开 SSE 流)。两代协议都认:
- * 新一代每个请求自带版本和客户端能力(`_meta` 里的 `io.modelcontextprotocol/…`,并在 HTTP 头里重复一遍,两边要一致),
- * 没有握手和会话;老一代先 `initialize` 握手。服务端不发请求、不发通知,也不发会话编号,所以老一代也是无状态的。
- * 进到这里的请求已经过了 [RemoteAccess](令牌、来源、限流、路径)。
- */
+/** MCP JSON-RPC over Streamable HTTP. POST answers a single JSON response (stateless, both protocol generations). Requests reaching here already passed RemoteAccess (token, origin, rate limit). */
 class McpRpc(
     private val tools: McpTools,
     private val serverVersion: String,
@@ -145,7 +138,10 @@ class McpRpc(
             }
             else -> return error(200, id, METHOD_NOT_FOUND, "Method not found: $method")
         }
-        return ok(id, result)
+        return if (method == "initialize")
+            HttpResponse.json(200, buildJsonObject { put("jsonrpc", "2.0"); put("id", id); put("result", result) }.toString(),
+                mapOf("Mcp-Session-Id" to java.util.UUID.randomUUID().toString()))
+        else ok(id, result)
     }
 
     private sealed interface Call {
@@ -167,7 +163,7 @@ class McpRpc(
         } catch (e: RemoteToolError) {
             return Call.Done(toolResult(McpToolOutput(null, e.message ?: "error"), isError = true))
         } catch (e: Exception) {
-            return Call.Done(toolResult(McpToolOutput(null, "Mika could not do that: ${e.message ?: e::class.simpleName}"), isError = true))
+            return Call.Done(toolResult(McpToolOutput(null, "DroidDive could not do that: ${e.message ?: e::class.simpleName}"), isError = true))
         }
         return Call.Done(toolResult(out, isError = false))
     }
@@ -182,7 +178,7 @@ class McpRpc(
     }
 
     private fun capabilities() = buildJsonObject { putJsonObject("tools") { put("listChanged", false) } }
-    private fun serverInfo() = buildJsonObject { put("name", "mika"); put("title", "Mika"); put("version", serverVersion) }
+    private fun serverInfo() = buildJsonObject { put("name", "droiddive"); put("title", "DroidDive"); put("version", serverVersion) }
 
     private fun clientName(info: JsonElement?): String? =
         ((info as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.takeWhole(64)
@@ -273,44 +269,66 @@ class McpToolOutput(val structured: JsonObject?, val text: String = structured.t
 object McpEndpoint : ProtocolEndpoint {
     override val path = McpRpc.PATH
 
-    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
-
     override fun rejected(status: Int, message: String, headers: Map<String, String>) = McpRpc.transportError(status, message, headers)
 
     override fun handle(
-        req: HttpRequest, service: RemoteTaskService, phone: PhoneTools, desk: ExternalDesk?, serverVersion: String, onClient: (String?) -> Unit,
+        req: HttpRequest, phone: PhoneTools, serverVersion: String, onClient: (String?) -> Unit,
     ): HttpResponse {
-        val connection = req.connection
-        val deskTools: McpTools? = desk?.let { McpDeskTools(it, req.accessClient, req.watch, req.grantKey) { names[connection] } }
-        // Arif Mika Direct Control:开关开着时,直控工具和 desk 工具并列出现(没有 desk 时只有直控)
-        val directTools = phone.directTools?.let { McpDirectTools(it) }
-        val tools: McpTools = when {
-            deskTools != null && directTools != null -> CombinedMcpTools(deskTools, directTools)
-            else -> deskTools ?: directTools ?: NoTools
-        }
-        return McpRpc(tools, serverVersion) { _, name ->
-            if (name != null) {
-                names[connection] = name
-                if (names.size > 256) names.keys.firstOrNull()?.let(names::remove)
-            }
-            onClient(name)
-        }.handle(req)
+        val tools: McpTools = phone.directTools?.let { McpDirectTools(it) } ?: NoTools
+        return McpRpc(tools, serverVersion) { _, name -> onClient(name) }.handle(req)
     }
 }
 
+
+/** Identitas DroidDive yang selalu membuka instructions MCP, apa pun keadaan switch. */
+internal object DroidDiveMcpText {
+    const val IDENTITY =
+        "You are connected to DroidDive, a Skydive-style phone-control server for this Android phone. " +
+            "There is no chat area and no internal agent thinking in the app: you, the external agent, drive " +
+            "the phone yourself through these MCP tools."
+    const val DIRECT_OFF =
+        "DIRECT CONTROL IS OFF. The direct_* and phone_* tools are not available right now. If the user wants " +
+            "you to control the phone directly, ask them to turn on Direct Control in DroidDive under Connect AI, " +
+            "then reconnect."
+}
+
 /**
- * Arif Mika Direct Control 的 MCP 工具:direct_open/close/status 加上桥接过来的内部 phone_* 工具。
+ * DroidDive Direct Control 的 MCP 工具:direct_open/close/status 加上桥接过来的内部 phone_* 工具。
  * 定义直接用 [com.wangzan101.mika.core.remote.DirectTools] 的同一份(名字、说明、schema 原样),
  * 结果里的截图作为 MCP image content 一起回去。
  */
 private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote.DirectTools) : McpTools {
-    override val instructions: String =
-        "Direct Control is enabled on this phone: you can drive its background display yourself with the " +
-            "direct_* session tools and the phone_* tools, without Mika's internal model. Call direct_open first, " +
-            "read the screen with phone_observe (structured elements with @e refs), act with phone_tap / phone_run / " +
-            "phone_gesture, verify with phone_observe or phone_screenshot, and direct_close when done. " +
-            "The user's main screen stays free. Risky steps (payment, sending, calls, uninstall) are blocked by " +
-            "the phone's confirmation gate and cannot be approved from here."
+    override val instructions: String = DroidDiveMcpText.IDENTITY + "\n\n" + DIRECT_SECTION
+
+    companion object {
+        const val DIRECT_SECTION =
+        "DIRECT CONTROL IS ENABLED: drive the phone yourself with the direct_* session tools and the " +
+            "phone_* tools. The session closes itself after a few idle minutes.\n\n" +
+            "PHONE CONTROL. Two modes: background (default) works on a virtual display while the user's " +
+            "main screen stays free; main drives the user's own screen live for guided help and must only " +
+            "be opened when the user explicitly asked for that. Flow: direct_status to check state, " +
+            "direct_open (mode=background unless the user asked for main), phone_observe to read the screen " +
+            "as structured elements with @e refs, act with phone_tap / phone_scroll / phone_type_text / " +
+            "phone_launch_app, verify with phone_observe or phone_screenshot, then direct_close. For a " +
+            "predictable sequence use the fast method: one phone_observe, one direct_batch, one verification.\n\n" +
+            "SAFETY. If a tool returns app_in_use_by_user, the user is using that app on their main screen: " +
+            "do not seize it, ask or wait. In main mode, user_took_over means the user touched the screen: " +
+            "stop at once, direct_close, and only resume after asking. Risky steps (payment, sending, " +
+            "calls, uninstall) return confirmation_required and can only be approved by the user on the " +
+            "phone, never by you. Never ask for or print the access token.\n\n" +
+            "SPEED AND RELIABILITY. direct_batch steps may carry expect {text_contains, app, ok} assertions, and " +
+            "diff:true returns the element-name diff before/after. direct_fast dispatches one whitelisted action " +
+            "(observe/home/back/recents/notifications/launch). direct_future_tap schedules a tap up to 30s ahead. " +
+            "When the accessibility tree is sparse, direct_ocr_targets returns numbered on-device OCR targets and " +
+            "direct_tap_target taps one. direct_route remembers named step sequences only with the user's explicit " +
+            "consent. If a tool fails unexpectedly, call direct_health for the checklist and recent refusal " +
+            "diagnostics. direct_say shows a subtitle pill, direct_annotate points with an ink box on the main " +
+            "screen, direct_chime plays a short done/error/attention sound, and direct_privacy blocks screen reads.\n\n" +
+            "VOICE COMMANDS. The user can press-to-talk in the app; spoken commands queue for you. " +
+            "Keep direct_command_wait running to receive them, execute each with Direct Control, then " +
+            "report with direct_command_done so the user sees the status. As with Skydive, the user can also talk " +
+            "live with their own OpenAI model in the app; that session is separate from you and uses the same phone_* tools."
+    }
 
     override fun definitions(): JsonArray = buildJsonArray {
         direct.tools.forEach { tool ->
@@ -336,18 +354,9 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
     }
 }
 
-/** 两组 MCP 工具并列:定义拼在一起,调用按名字分发。 */
-private class CombinedMcpTools(private val first: McpTools, private val second: McpTools) : McpTools {
-    override val instructions: String = first.instructions + "\n\n" + second.instructions
-    override fun definitions(): JsonArray = JsonArray(first.definitions() + second.definitions())
-    override fun has(name: String) = first.has(name) || second.has(name)
-    override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput =
-        if (second.has(name)) second.call(name, args, client) else first.call(name, args, client)
-}
-
 /** 手机没接前台时:协议照常应答,没有工具。 */
 private object NoTools : McpTools {
-    override val instructions = "Mika on this phone cannot take messages right now. Ask the user to open Mika on the phone."
+    override val instructions = DroidDiveMcpText.IDENTITY + "\n\n" + DroidDiveMcpText.DIRECT_OFF
     override fun definitions() = JsonArray(emptyList())
     override fun has(name: String) = false
     override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput = throw RemoteToolError("Unknown tool: $name")

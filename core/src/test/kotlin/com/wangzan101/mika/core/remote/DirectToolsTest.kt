@@ -29,22 +29,18 @@ class DirectToolsTest {
             val ok = args["fail"] == null
             return DirectResult(buildJsonObject { put("ok", ok); put("tool", name) }, byteArrayOf(1, 2, 3))
         }
-        override suspend fun inbox(args: JsonObject): JsonObject =
-            buildJsonObject { put("ok", true); put("pending", 1) }
-        override suspend fun waitInbox(args: JsonObject): JsonObject =
-            buildJsonObject { put("ok", true); put("pending", 1); put("timed_out", false) }
-        override suspend fun reply(args: JsonObject): JsonObject =
-            buildJsonObject { put("ok", true); put("id", args["id"] ?: JsonPrimitive("")) }
     }
 
     @Test fun exposesSessionAndAllowlistedPhoneToolsOnly() {
         val tools = DirectTools(FakePort())
         val names = tools.tools.map { it.name }
-        assertTrue(names.containsAll(listOf("direct_open", "direct_close", "direct_status",
-            "direct_batch", "direct_inbox", "direct_reply", "direct_wait")))
+        assertEquals(45, names.size)
+        assertTrue(names.containsAll(listOf("direct_open", "direct_close", "direct_status", "direct_batch")))
         assertTrue(names.containsAll(listOf("phone_observe", "phone_launch_app", "phone_run", "phone_tap", "phone_screenshot")))
         // Brain-role, vision-model and root tools stay out.
-        for (banned in listOf("do_each", "spawn_agent", "ask_user", "hand_to_user", "end_not_done",
+        for (banned in listOf("direct_inbox", "direct_reply", "direct_wait", "direct_webhook_set",
+            "direct_webhook_clear", "mika_send", "mika_read", "mika_file",
+            "do_each", "spawn_agent", "ask_user", "hand_to_user", "end_not_done",
             "phone_describe", "phone_find_visually", "root_run_command", "sms_send")) {
             assertFalse("$banned must not be exposed", names.contains(banned))
         }
@@ -89,7 +85,5 @@ class DirectToolsTest {
         assertEquals(JsonPrimitive(false), result.structured["ok"])
         assertEquals(JsonPrimitive(2), result.structured["steps_run"])
         assertEquals(listOf("phone_observe", "phone_tap"), port.calls)
-        val inbox = tools.call("direct_inbox", JsonObject(emptyMap()))
-        assertEquals(JsonPrimitive(1), inbox["pending"])
     }
 }

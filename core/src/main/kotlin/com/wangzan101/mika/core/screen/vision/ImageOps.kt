@@ -28,3 +28,5 @@ interface ImageOps {
 }
 
 fun hamming(a: Long, b: Long): Int = java.lang.Long.bitCount(a xor b)
+
+const val LOCATE_SCREEN_CHANGE = 8

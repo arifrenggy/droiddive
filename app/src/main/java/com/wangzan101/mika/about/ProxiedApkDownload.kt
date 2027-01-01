@@ -1,8 +1,6 @@
 package com.wangzan101.mika.about
 
 import android.net.Network
-import com.wangzan101.mika.download.DownloadFile
-import com.wangzan101.mika.download.VerifiedDownload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

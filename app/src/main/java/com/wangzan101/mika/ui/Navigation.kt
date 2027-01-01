@@ -27,7 +27,7 @@ import com.wangzan101.mika.ui.theme.MikaMotion
 import com.wangzan101.mika.ui.theme.MikaTheme
 
 /** App 里的页面。对话是根页面,其余都从它(或从设置)进去,返回时回到进来的那一页。 */
-enum class Route { Chat, Settings, Memory, Skills, Plans, Browser, Files, Run, Source, PhoneSetup, Models, Usage, SpeechModel, VoiceModel, ImageModel, Welcome, ModelSetup, About, License, UpdateMirrors, Teach, Calls, Report, Playback, Persona, VoiceCatalog, RealtimeVoice, VoiceServices, CallMode, CallThink, VoiceCall, VideoModel, VoicePacks, MiniApps, Skydive }
+enum class Route { Console, Settings, PhoneSetup, Welcome, About, License, UpdateMirrors, Voice }
 
 /** 页面的整体样式。 */
 enum class PageStyle {
@@ -43,14 +43,8 @@ enum class PageStyle {
  */
 val Route.style: PageStyle
     get() = when (this) {
-        Route.Settings, Route.Models, Route.Usage, Route.SpeechModel, Route.VoiceModel, Route.ImageModel, Route.VideoModel,
-        Route.VoicePacks, Route.VoiceServices, Route.VoiceCatalog, Route.RealtimeVoice, Route.CallMode, Route.CallThink,
-        Route.Persona, Route.About, Route.License, Route.UpdateMirrors, Route.Browser, Route.Files, Route.Memory, Route.Skills,
-        Route.Plans, Route.MiniApps, Route.PhoneSetup, Route.Teach, Route.Calls,
-        -> PageStyle.PlainList
-        Route.Chat, Route.Welcome, Route.ModelSetup, Route.VoiceCall, Route.Run, Route.Source,
-        Route.Report, Route.Playback, Route.Skydive,
-        -> PageStyle.Own
+        Route.Settings, Route.PhoneSetup, Route.About, Route.License, Route.UpdateMirrors, Route.Voice -> PageStyle.PlainList
+        Route.Console, Route.Welcome -> PageStyle.Own
     }
 
 /** 按 [style] 给页面套上对应的配色和组件样式。 */
@@ -67,7 +61,7 @@ fun RouteStyle(style: PageStyle, content: @Composable () -> Unit) {
  * 返回键和页面上的返回按钮走同一个 [back],所以两者总是一致。
  */
 @Stable
-class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = false) {
+class NavStack(initial: List<Route> = listOf(Route.Console), fromDrawer: Boolean = false) {
     var stack: List<Route> by mutableStateOf(normalize(initial))
         private set
 
@@ -87,7 +81,7 @@ class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = 
 
     /** 进一页;已经在这一页时不重复压栈。 */
     fun push(route: Route) {
-        if (route == Route.Chat) return reset()
+        if (route == Route.Console) return reset()
         if (current != route) stack = stack + route
     }
 
@@ -109,14 +103,14 @@ class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = 
 
     /** 把 [route] 摆到最上面:它已在栈里就退回到它(上面的页面关掉),不在就压进去。 */
     fun bringToTop(route: Route) {
-        if (route == Route.Chat) return reset()
+        if (route == Route.Console) return reset()
         val at = stack.indexOf(route)
         stack = if (at < 0) stack + route else stack.take(at + 1)
     }
 
     /** [route] 离开页面栈:在最上面时就是退一页,压在下面时把它抽掉;不在栈里不动。 */
     fun leave(route: Route) {
-        if (route == Route.Chat || route !in stack) return
+        if (route == Route.Console || route !in stack) return
         if (current == route) back() else stack = stack - route
     }
 
@@ -134,7 +128,7 @@ class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = 
     fun reset() {
         fromDrawer = false
         reopenDrawer = false
-        stack = listOf(Route.Chat)
+        stack = listOf(Route.Console)
         resetSerial++
     }
 
@@ -142,7 +136,7 @@ class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = 
         private const val DRAWER_MARK = "fromDrawer"
 
         private fun normalize(list: List<Route>): List<Route> =
-            listOf(Route.Chat) + list.filter { it != Route.Chat }
+            listOf(Route.Console) + list.filter { it != Route.Console }
 
         val Saver: Saver<NavStack, ArrayList<String>> = Saver(
             save = { ArrayList(it.stack.map(Route::name) + listOfNotNull(DRAWER_MARK.takeIf { _ -> it.fromDrawer })) },
@@ -154,7 +148,7 @@ class NavStack(initial: List<Route> = listOf(Route.Chat), fromDrawer: Boolean = 
 }
 
 @Composable
-fun rememberNavStack(first: Route = Route.Chat): NavStack =
+fun rememberNavStack(first: Route = Route.Console): NavStack =
     rememberSaveable(saver = NavStack.Saver) { NavStack(listOf(first)) }
 
 /**

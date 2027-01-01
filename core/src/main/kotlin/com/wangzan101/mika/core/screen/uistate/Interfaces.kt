@@ -21,8 +21,6 @@ import com.wangzan101.mika.core.tool.fail
 import com.wangzan101.mika.core.tool.failCode
 import com.wangzan101.mika.core.tool.writesScreen
 import com.wangzan101.mika.core.screen.visual.Shots
-import com.wangzan101.mika.core.screen.vision.LocateResult
-import com.wangzan101.mika.core.screen.vision.Locator
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -92,7 +90,7 @@ internal class Interfaces(
 
     val focus = SurfaceFocus(surfaces)
     val sessions: Map<String, ScreenSession> = focus.surfaces.associate { s ->
-        s.id to ScreenSession(s, stableRefs, config.visionEnabled, config.recordFrames, lastRead, shots, config.vision, config.adaptiveVision)
+        s.id to ScreenSession(s, stableRefs, config.visionEnabled, config.recordFrames, lastRead, shots, config.adaptiveVision)
     }
     private val gateView = GateView()
 
@@ -283,39 +281,10 @@ internal class Interfaces(
                     val off = if (DescribedTarget.usable(e, verb == Verb.TypeText)) "" else " (not actionable)"
                     "${e.ref} ${e.role} 「${e.name.takeWhole(40)}」 at ${e.bounds}$near$off"
                 })))
-            DescribedMatch.None -> {
-                // 打字而这一屏的树缺了一块或不能用:树里对不上不等于屏上没有,改看图找这个框
-                val locator = session.locator
-                val named = DescribedTarget.match(snap.elements, ElementQuery(text, role)) as? DescribedMatch.Found
-                val unexposedField = named?.exact == true && !named.element.role.endsWith("Button", ignoreCase = true)
-                if (verb == Verb.TypeText && locator != null && (session.treeBlind(snap) || unexposedField)) bySight(session, locator, args, shown)
-                else Described.Failed(fail("element_not_found", Feedback.format("described.none",
+            DescribedMatch.None -> Described.Failed(fail("element_not_found", Feedback.format("described.none",
                     "text" to shown, "role" to (role?.let { " with role $it" } ?: ""), "observe" to observe)))
-            }
         }
     }
-
-    /**
-     * 看图找按描述指的输入框(和 find_visually 同一套核对:红框复看,没佐证的标出来),参数换成找到的 @vN:
-     * 之后和模型自己传 @vN 一样,先核对画面没变、那一下点击过不可逆判定,粘贴后按屏上文字核对点没点中。
-     */
-    private suspend fun bySight(session: ScreenSession, locator: Locator, args: JsonObject, shown: String): Described =
-        when (val r = locator.locate(shown, null)) {
-            // 看了没找到(或看图这一下出错):换个说法或给点;画面拿不到、不能看(受保护、还没开 App)照 find_visually 的说明
-            is LocateResult.NotFound -> Described.Failed(fail("element_not_found", Feedback.format("described.not_seen",
-                "text" to shown, "reason" to r.reason,
-                "next" to if (r.reason in SIGHT_MISSED) Feedback["described.not_seen.retry"] else r.message)))
-            is LocateResult.Found -> {
-                session.locatedInfo[r.ref] = Located(shown, null, r.seen, r.unverified)
-                Described.Resolved(
-                    JsonObject(args.filterKeys { it != DESCRIBED_ELEMENT && it != DESCRIBED_ROLE } +
-                        mapOf("ref" to JsonPrimitive(r.ref), "snapshotId" to JsonPrimitive(r.snapshotId))),
-                    null,
-                    JsonObject(listOfNotNull("resolvedFrom" to JsonPrimitive(shown), "foundBySight" to JsonPrimitive(true),
-                        r.seen?.let { "seen" to JsonPrimitive(it) }).toMap()),
-                )
-            }
-        }
 
     /** 执行入口看的这一步的目标(见 [ActionTarget]);只读,不执行任何动作。 */
     fun actionTarget(tool: AgentTool?, args: JsonObject): ActionTarget {

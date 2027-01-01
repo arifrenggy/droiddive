@@ -43,12 +43,26 @@ class HttpRequest(
     fun watched(watch: ConnectionWatch) = HttpRequest(method, path, headers, body, remote, query, source, accessOwner, accessClient, watch, accessGrant)
 }
 
-class HttpResponse(val status: Int, val body: ByteArray = ByteArray(0), val headers: Map<String, String> = emptyMap()) {
+class HttpResponse(
+    val status: Int,
+    val body: ByteArray = ByteArray(0),
+    val headers: Map<String, String> = emptyMap(),
+    /** Streaming body (e.g. an SSE notification stream): written chunked, then the connection closes. */
+    val stream: ((OutputStream) -> Unit)? = null,
+) {
     companion object {
         fun json(status: Int, text: String, extra: Map<String, String> = emptyMap()) =
             HttpResponse(status, text.toByteArray(Charsets.UTF_8), mapOf("Content-Type" to "application/json") + extra)
 
         fun empty(status: Int, extra: Map<String, String> = emptyMap()) = HttpResponse(status, ByteArray(0), extra)
+
+        fun error(status: Int, code: String, message: String, headers: Map<String, String> = emptyMap()): HttpResponse {
+            val esc = { v: String -> v.replace("\\", "\\\\").replace("\"", "\\\"") }
+            return json(status, "{\"error\":{\"code\":\"${esc(code)}\",\"message\":\"${esc(message)}\"}}", headers)
+        }
+
+        fun streaming(status: Int, headers: Map<String, String>, stream: (OutputStream) -> Unit) =
+            HttpResponse(status, ByteArray(0), headers, stream)
     }
 }
 
@@ -128,7 +142,7 @@ class MiniHttpServer(
                 val watcher = Watcher(socket, input, readTimeoutMs)
                 val response = try { handler(request.watched(watcher.watch)) } catch (e: Exception) { onError(e); HttpResponse.empty(500) }
                     finally { watcher.stop() }
-                val close = request.header("connection")?.split(',')
+                val close = response.stream != null || request.header("connection")?.split(',')
                     ?.any { it.trim().equals("close", ignoreCase = true) } == true
                 write(output, response, close, headOnly = request.method == "HEAD")
                 if (close) return
@@ -288,17 +302,40 @@ class MiniHttpServer(
             500 to "Internal Server Error", 503 to "Service Unavailable",
         )
 
-        /** HEAD 保留正文对应的响应头和长度，但不发送正文。 */
+        /** HEAD 保留正文对应的响应头和长度，但不发送正文。Streaming bodies go chunked and end the connection. */
         fun write(output: OutputStream, r: HttpResponse, close: Boolean, headOnly: Boolean = false) {
             val head = StringBuilder("HTTP/1.1 ${r.status} ${REASONS[r.status] ?: "Status"}\r\n")
             r.headers.forEach { (k, v) -> head.append(k).append(": ").append(v).append("\r\n") }
-            head.append("Content-Length: ").append(r.body.size).append("\r\n")
+            if (r.stream != null) head.append("Transfer-Encoding: chunked\r\n")
+            else head.append("Content-Length: ").append(r.body.size).append("\r\n")
             head.append("Cache-Control: no-store\r\n")
             if (close) head.append("Connection: close\r\n")
             head.append("\r\n")
             output.write(head.toString().toByteArray(Charsets.ISO_8859_1))
-            if (!headOnly) output.write(r.body)
             output.flush()
+            if (headOnly) return
+            if (r.stream != null) {
+                val chunked = ChunkedOutputStream(output)
+                try { r.stream.invoke(chunked) } finally { runCatching { chunked.finish() } }
+            } else {
+                output.write(r.body)
+                output.flush()
+            }
+        }
+
+        /** Each write becomes one chunk, flushed at once so SSE events arrive immediately. */
+        private class ChunkedOutputStream(private val out: OutputStream) : OutputStream() {
+            override fun write(b: Int) = write(byteArrayOf(b.toByte()))
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                if (len == 0) return
+                out.write(len.toString(16).toByteArray(Charsets.ISO_8859_1))
+                out.write("\r\n".toByteArray(Charsets.ISO_8859_1))
+                out.write(b, off, len)
+                out.write("\r\n".toByteArray(Charsets.ISO_8859_1))
+                out.flush()
+            }
+            override fun flush() = out.flush()
+            fun finish() { out.write("0\r\n\r\n".toByteArray(Charsets.ISO_8859_1)); out.flush() }
         }
     }
 }

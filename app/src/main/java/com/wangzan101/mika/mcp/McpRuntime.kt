@@ -11,7 +11,6 @@ import com.wangzan101.mika.core.remote.RemoteAccess
 import com.wangzan101.mika.core.remote.RemoteActivity
 import com.wangzan101.mika.core.remote.RemoteHost
 import com.wangzan101.mika.core.remote.RemoteEndpoints
-import com.wangzan101.mika.core.remote.RemoteTaskLog
 import com.wangzan101.mika.core.remote.RelayClient
 import com.wangzan101.mika.core.remote.RelayGateway
 import com.wangzan101.mika.core.workspace.AtomicFiles
@@ -24,13 +23,10 @@ import kotlinx.coroutines.SupervisorJob
 import com.wangzan101.mika.core.mcp.McpUsb
 import com.wangzan101.mika.core.device.shell.HelperHandoff
 import com.wangzan101.mika.device.AndroidDeviceAccess
-import com.wangzan101.mika.core.remote.RemoteTasks
-import com.wangzan101.mika.core.remote.RunExportSource
-import com.wangzan101.mika.task.RemoteRunExport
-import com.wangzan101.mika.task.RemoteTaskHub
 import com.wangzan101.mika.settings.McpSettings
 import com.wangzan101.mika.settings.McpUsbSettings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
@@ -50,12 +46,9 @@ sealed interface McpServerState {
  * 由各自开关决定本地监听和出站连接;都关了就停止。三种方式的任务共用 [tasks] 和同一协议入口。
  */
 class McpRuntime(
-    private val context: Context, val settings: McpSettings, val usb: McpUsbSettings, private val tasks: RemoteTasks,
+    private val context: Context, val settings: McpSettings, val usb: McpUsbSettings,
     val device: AndroidDeviceAccess,
     val relaySettings: RelaySettings,
-    private val history: com.wangzan101.mika.core.remote.RemoteHistory? = null,
-    calls: com.wangzan101.mika.core.calls.PhoneCallPort? = null,
-    companion: com.wangzan101.mika.core.remote.RemoteCompanion? = null,
     oauthStore: com.wangzan101.mika.settings.RelayOAuthStore? = null,
     val tailscaleSettings: TailscaleSettings = TailscaleSettings(File(context.filesDir, "settings")),
 ) {
@@ -63,9 +56,6 @@ class McpRuntime(
     val state: StateFlow<McpServerState> = _state.asStateFlow()
     @Volatile private var host: RemoteHost? = null
     private var hostListen = McpModes.Listen.Off
-    private val records: RunExportSource? = (tasks as? RemoteTaskHub)?.let { hub -> RemoteRunExport(hub) { (context.applicationContext as com.wangzan101.mika.MikaApp).runRecords } }
-    /** 远程任务记录:电脑开的每个任务一条,「电脑连接」页里看。 */
-    val taskLog = RemoteTaskLog(File(context.filesDir, RemoteTaskLog.FILE))
     /**
      * 凭令牌连进来的 AI(名字、经哪条路、什么时候用过),「让 AI 用 Mika」里列出来,一个一个能移除。
      * 复制连接说明、配置时发给每个 AI 的令牌也在这,只存摘要;名字不是秘密,明文存。
@@ -77,32 +67,35 @@ class McpRuntime(
     val directSettings = (context.applicationContext as com.wangzan101.mika.MikaApp).directSettings
     val directControl = com.wangzan101.mika.direct.DirectControlManager(context, directSettings)
 
+    init {
+        // Watchdog: if a connection the user enabled died silently (MIUI kill, tunnel
+        // drop), try to bring the foreground service back. Boot/package-replaced
+        // recovery already exists; this covers deaths while the process lives.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                if (active && _state.value !is McpServerState.Listening && !remoteOn) {
+                    MikaLog.w(TAG, "watchdog: enabled connection not running, restarting")
+                    ensureRunning()
+                }
+            }
+        }
+    }
+
     /** Direct Control 开关:关掉时立刻结束正在进行的直控会话。 */
     fun setDirectEnabled(on: Boolean) {
         directSettings.setEnabled(on)
         if (!on) directControl.shutdown()
     }
 
-    private val endpoints = RemoteEndpoints(tasks, BuildConfig.VERSION_NAME, device = device.access, history = history, records = records, calls = calls, companion = companion,
-        log = taskLog, tokenClients = tokenClients,
+    private val endpoints = RemoteEndpoints(BuildConfig.VERSION_NAME,
+        tokenClients = tokenClients,
         access = {
             com.wangzan101.mika.settings.OriginAccessStore.get(context).policy()
                 .capabilitiesFor(com.wangzan101.mika.core.self.AccessOrigin.ExternalMcp)
         },
-        // 小应用的工具:每次请求现取端口,取不到也只是没有这些工具
-        miniapps = {
-            runCatching { com.wangzan101.mika.miniapp.MiniApps.get(context).port }
-                .onFailure { MikaLog.w("McpRuntime", "mini apps unavailable over MCP", it) }.getOrNull()
-        },
-        // 电脑交来的 .mikaapp 和导入页走同一条路（清绑定、保存器的检查和试跑、带的数据照样核对后拷进去），来源记导入
-        miniappInstall = { content ->
-            com.wangzan101.mika.miniapp.MiniAppTransfer.install(context, content, com.wangzan101.mika.core.miniapp.AppOrigin.Imported)
-        },
-        // Arif Mika Direct Control:开关关着时不给端口,直控工具不出现
         direct = { directControl.takeIf { directSettings.enabled.value } },
-        protocol = McpEndpoint,
-        // 别的 AI 交来的话进对话的前台(和在 Mika 里打字同一条路);电脑交来的文件用任务接口那份分块上传
-        desk = com.wangzan101.mika.frontdesk.ExternalDeskEntry(context.applicationContext as com.wangzan101.mika.MikaApp, tasks.fileAccess?.uploads))
+        protocol = McpEndpoint)
     /** 网页版 AI 的授权:授权码、已授权列表都在这;公网地址(Tailscale 给的或网关的)就是授权服务的地址。 */
     val oauth = com.wangzan101.mika.core.remote.RemoteOAuth(
         issuer = { publicBase() },
@@ -261,9 +254,9 @@ class McpRuntime(
 
     private fun startServer(want: McpModes.Listen): Boolean {
         val network = want == McpModes.Listen.PrivateNetworks
-        val h = RemoteHost(tasks, { if (settings.enabled.value) settings.token() else null }, settings.port, allowAllInterfaces = network,
+        val h = RemoteHost({ if (settings.enabled.value) settings.token() else null }, settings.port, allowAllInterfaces = network,
             serverVersion = BuildConfig.VERSION_NAME, onError = { MikaLog.w(TAG, "computer access server error", it) },
-            loopbackToken = usb::token, device = device.access, protocol = McpEndpoint, endpoints = endpoints, grants = tokenClients::grantFor)
+            loopbackToken = usb::token, protocol = McpEndpoint, endpoints = endpoints, grants = tokenClients::grantFor)
         return try {
             h.start()
             host = h
@@ -354,7 +347,7 @@ class McpRuntime(
         fun clientConfig(url: String, token: String): String = """
             {
               "mcpServers": {
-                "mika": {
+                "droiddive": {
                   "type": "http",
                   "url": "$url",
                   "headers": { "Authorization": "Bearer $token" }

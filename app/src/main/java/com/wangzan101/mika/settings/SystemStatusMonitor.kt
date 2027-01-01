@@ -2,7 +2,6 @@ package com.wangzan101.mika.settings
 
 import android.app.AppOpsManager
 import android.app.NotificationManager
-import com.wangzan101.mika.task.TaskService
 import android.content.ComponentName
 import android.content.Context
 import android.database.ContentObserver
@@ -83,8 +82,6 @@ class SystemStatusMonitor(context: Context, private val shell: BuiltinShellContr
             accessibility = accessibilityState(),
             userLocked = userLocked(),
             notificationsAllowed = app.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
-            attentionLowered = channelLowered(TaskService.CHANNEL_ATTENTION),
-            resultLowered = channelLowered(TaskService.CHANNEL_RESULT),
             // 先建好频道:配对前就能看出它是不是被关了或调低了,也能直接打开它的设置页
             pairingChannel = PairingNotifier.ensureChannel(app).health,
             developerOptions = DeveloperSettings.developerOptions(app.contentResolver),
@@ -100,10 +97,6 @@ class SystemStatusMonitor(context: Context, private val shell: BuiltinShellContr
             shizukuStart = shell.shizukuStart,
         )
     }
-
-    /** 频道已建好、但重要程度低于「弹出」(用户或系统调低的,App 改不回来)。 */
-    private fun channelLowered(id: String) = app.getSystemService(NotificationManager::class.java).getNotificationChannel(id)
-        ?.let { it.importance < NotificationManager.IMPORTANCE_HIGH } ?: false
 
     /**
      * 系统会不会拦着不让打开无障碍。按能力判断:安卓 13 起有「受限制的设置」这项权限,读得到且已允许就不拦;

@@ -42,6 +42,7 @@ import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.settings.DirectControlSettings
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.Prerequisites
+import com.wangzan101.mika.voice.VoiceCommandQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,7 +55,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicInteger
@@ -94,6 +100,11 @@ class DirectControlManager(
     }
 
     @Volatile private var session: Session? = null
+    @Volatile private var privacyMode = false
+    @Volatile private var ocrTargets: List<Triple<String, Int, Int>> = emptyList()
+    private val refusals = ArrayDeque<JsonObject>()
+    private var futureTapJob: Job? = null
+    private val screenshotTimes = ArrayDeque<Long>()
     private var idleJob: Job? = null
 
     override val enabled: Boolean get() = settings.enabled.value
@@ -102,12 +113,36 @@ class DirectControlManager(
         put("ok", true)
         put("direct_control_enabled", enabled)
         put("session_open", session != null)
+        put("privacy_mode", privacyMode)
+        put("screenshot_quota_per_10min", SCREENSHOT_QUOTA)
+        put("screenshots_used_10min", screenshotTimes.count { System.currentTimeMillis() - it < QUOTA_WINDOW_MS })
+        put("recent_refusals", JsonArray(refusals.toList()))
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)
             put("idle_timeout_ms", IDLE_TIMEOUT_MS)
             put("last_used_ms_ago", System.currentTimeMillis() - it.lastUsedAt)
         }
+    }
+
+    override suspend fun nextVoiceCommand(waitSeconds: Int): JsonObject {
+        val deadline = System.currentTimeMillis() + waitSeconds * 1000L
+        while (true) {
+            VoiceCommandQueue.nextQueued()?.let { cmd ->
+                return buildJsonObject {
+                    put("ok", true)
+                    put("command", buildJsonObject { put("id", cmd.id); put("text", cmd.text); put("at", cmd.at) })
+                }
+            }
+            if (System.currentTimeMillis() >= deadline) break
+            delay(250)
+        }
+        return buildJsonObject { put("ok", true); put("command", kotlinx.serialization.json.JsonNull) }
+    }
+
+    override fun finishVoiceCommand(id: String, ok: Boolean, note: String): JsonObject {
+        VoiceCommandQueue.finish(id, ok, note)
+        return buildJsonObject { put("ok", true) }
     }
 
     override suspend fun open(mode: String): JsonObject {
@@ -122,10 +157,6 @@ class DirectControlManager(
                     )
                 }
                 it.lastUsedAt = System.currentTimeMillis(); return statusLocked(reused = true)
-            }
-            // One seat: never share the phone with a running Mika agent task.
-            if (app.taskState.runs.value.any { it.displayId.value >= 0 }) {
-                throw RemoteToolError("A Mika agent task is using the phone display right now. Wait for it to finish, then call direct_open again.")
             }
             session = if (wanted == MODE_MAIN) buildMainSession() else buildSession()
             scheduleIdleClose()
@@ -144,20 +175,186 @@ class DirectControlManager(
         scope.launch { lock.withLock { closeLocked("switch turned off") } }
     }
 
+    override fun say(text: String): JsonObject =
+        session?.main?.say(text) ?: buildJsonObject { put("ok", false); put("error", "main_session_required"); put("message", "Open direct_open mode=main first.") }
+    override fun annotate(label: String, x: Int, y: Int): JsonObject =
+        session?.main?.annotate(label, x, y) ?: buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    override fun privacy(enabled: Boolean): JsonObject {
+        privacyMode = enabled; audit("privacy_mode=$enabled")
+        return buildJsonObject { put("ok", true); put("privacy_mode", privacyMode) }
+    }
+    override fun health(): JsonObject = buildJsonObject {
+        put("ok", true)
+        put("checks", buildJsonArray {
+            fun check(name: String, ok: Boolean, hint: String) = add(buildJsonObject {
+                put("name", name); put("ok", ok); if (!ok) put("hint", hint)
+            })
+            check("direct_control", enabled, "Ask the user to enable Direct Control in Connect AI.")
+            check("accessibility", ScreenAccessibility.instance.value != null,
+                "Ask the user to enable DroidDive in Android Accessibility settings.")
+            check("phone_helper", PhoneServices.of(app).hub.shell.value != null,
+                "Ask the user to open Phone control and restart the helper (no re-pairing).")
+            check("session", session != null, "Call direct_open first.")
+            check("privacy_mode_off", !privacyMode, "Privacy Mode blocks screen reads; direct_privacy enabled=false.")
+        })
+        put("status", status())
+    }
+
+    override fun chime(kind: String): JsonObject {
+        val tone = when (kind) {
+            "error" -> android.media.ToneGenerator.TONE_PROP_NACK
+            "attention" -> android.media.ToneGenerator.TONE_PROP_BEEP2
+            else -> android.media.ToneGenerator.TONE_PROP_ACK
+        }
+        runCatching {
+            val gen = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
+            gen.startTone(tone, 220)
+            scope.launch { delay(400); runCatching { gen.release() } }
+        }
+        return buildJsonObject { put("ok", true); put("kind", kind) }
+    }
+
+    override fun futureTap(delayMs: Long, x: Int, y: Int): JsonObject {
+        if (session == null) return buildJsonObject { put("ok", false); put("error", "session_required") }
+        futureTapJob?.cancel()
+        futureTapJob = scope.launch {
+            delay(delayMs)
+            runCatching {
+                callTool("phone_tap", buildJsonObject { put("x", x.coerceIn(0, 999)); put("y", y.coerceIn(0, 999)) })
+            }.onFailure { recordRefusal("direct_future_tap", it.message ?: "future_tap_failed") }
+        }
+        audit("future_tap delay_ms=$delayMs")
+        return buildJsonObject { put("ok", true); put("delay_ms", delayMs); put("x", x); put("y", y) }
+    }
+
+    override suspend fun ocrTargets(): JsonObject {
+        // callTool applies Privacy Mode + screenshot quota gates.
+        val shot = callTool("phone_screenshot", JsonObject(emptyMap()))
+        val png = shot.imagePng ?: return buildJsonObject { put("ok", false); put("error", "screenshot_unavailable") }
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+            ?: return buildJsonObject { put("ok", false); put("error", "screenshot_unavailable") }
+        val lines = com.wangzan101.mika.cap.phone.a11y.PhoneOcr.read(bmp)
+        ocrTargets = lines.map { line ->
+            val cx = (line.bounds.getOrElse(0) { 0 } + line.bounds.getOrElse(2) { 0 }) / 2
+            val cy = (line.bounds.getOrElse(1) { 0 } + line.bounds.getOrElse(3) { 0 }) / 2
+            Triple(line.text, cx, cy)
+        }
+        return buildJsonObject {
+            put("ok", true); put("count", lines.size)
+            put("targets", buildJsonArray {
+                lines.forEachIndexed { i, line -> add(buildJsonObject {
+                    put("n", i + 1); put("text", line.text)
+                    put("center", buildJsonObject { put("x", ocrTargets[i].second); put("y", ocrTargets[i].third) })
+                    put("bounds", buildJsonArray { line.bounds.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                }) }
+            })
+        }
+    }
+
+    override suspend fun tapTarget(n: Int): JsonObject {
+        val target = ocrTargets.getOrNull(n - 1)
+            ?: return buildJsonObject { put("ok", false); put("error", "target_not_found"); put("hint", "Call direct_ocr_targets first.") }
+        val result = callTool("phone_tap", buildJsonObject { put("x", target.second); put("y", target.third) })
+        return buildJsonObject {
+            result.structured.forEach { (k, v) -> put(k, v) }
+            put("target", n); put("text", target.first)
+        }
+    }
+
+    private fun routesFile() = java.io.File(app.filesDir, "direct-routes.json")
+    private fun loadRoutes(): MutableMap<String, JsonArray> = runCatching {
+        val obj = kotlinx.serialization.json.Json.parseToJsonElement(routesFile().readText()).jsonObject
+        obj.mapValues { it.value as JsonArray }.toMutableMap()
+    }.getOrElse { mutableMapOf() }
+    private fun saveRoutes(routes: Map<String, JsonArray>) {
+        routesFile().writeText(buildJsonObject { routes.forEach { (k, v) -> put(k, v) } }.toString())
+    }
+
+    override suspend fun route(action: String, name: String, steps: JsonArray?): JsonObject {
+        val routes = loadRoutes()
+        return when (action) {
+            "list" -> buildJsonObject {
+                put("ok", true)
+                put("routes", buildJsonArray { routes.keys.sorted().forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            }
+            "get" -> buildJsonObject {
+                put("ok", routes[name] != null); routes[name]?.let { put("steps", it) }
+            }
+            "remember" -> {
+                if (name.isBlank() || steps == null || steps.isEmpty())
+                    return buildJsonObject { put("ok", false); put("error", "route_needs_name_and_steps") }
+                val allowed = steps.all { step ->
+                    (step as? JsonObject)?.get("tool")?.jsonPrimitive?.contentOrNull in
+                        com.wangzan101.mika.core.remote.DirectTools.ALLOWLIST
+                }
+                if (!allowed) return buildJsonObject { put("ok", false); put("error", "route_step_not_allowed") }
+                routes[name] = steps; saveRoutes(routes); audit("route_remember name=$name")
+                buildJsonObject { put("ok", true); put("name", name); put("steps", steps.size) }
+            }
+            "forget" -> {
+                val removed = routes.remove(name) != null
+                if (removed) saveRoutes(routes)
+                buildJsonObject { put("ok", removed); put("name", name) }
+            }
+            else -> buildJsonObject { put("ok", false); put("error", "route_action_unknown") }
+        }
+    }
+
+    private fun recordRefusal(tool: String, error: String) {
+        val code = error.substringBefore(':').trim().ifBlank { "error" }
+        val hint = when (code) {
+            "privacy_mode" -> "Privacy Mode is on; ask the user, then direct_privacy enabled=false."
+            "screenshot_quota" -> "Use phone_observe text instead of screenshots."
+            "app_in_use_by_user" -> "The user is using that app; do not seize it, ask or wait."
+            "user_took_over" -> "Close, ask the user, then reopen main mode explicitly."
+            "confirmation_required" -> "Risky step needs on-phone confirmation; it cannot be approved via MCP."
+            "phone_unavailable" -> "Ask the user to restart the phone helper in Phone control."
+            else -> "Call direct_health for the checklist."
+        }
+        synchronized(refusals) {
+            refusals.addLast(buildJsonObject {
+                put("at", System.currentTimeMillis()); put("tool", tool); put("code", code); put("hint", hint)
+            })
+            while (refusals.size > 10) refusals.removeFirst()
+        }
+        audit("refusal tool=$tool code=$code")
+    }
+
+    private fun audit(event: String) {
+        runCatching {
+            val f = java.io.File(app.filesDir, "direct-audit.log")
+            f.appendText("${System.currentTimeMillis()} $event\n")
+            if (f.length() > 256_000) f.writeText(f.readLines().takeLast(500).joinToString("\n") + "\n")
+        }
+    }
+    private fun gateVisual(name: String) {
+        if (privacyMode && name in VISUAL_TOOLS)
+            throw RemoteToolError("privacy_mode: Privacy Mode is on; $name is blocked. Ask the user, then direct_privacy enabled=false.")
+        if (name == "phone_screenshot") {
+            val now = System.currentTimeMillis()
+            while (screenshotTimes.isNotEmpty() && now - screenshotTimes.first() >= QUOTA_WINDOW_MS) screenshotTimes.removeFirst()
+            if (screenshotTimes.size >= SCREENSHOT_QUOTA) {
+                audit("screenshot_quota_exceeded")
+                throw RemoteToolError("screenshot_quota: $SCREENSHOT_QUOTA screenshots per 10 minutes reached. Use phone_observe text instead.")
+            }
+            screenshotTimes.addLast(now); audit("screenshot mode=${session?.mode ?: "none"}")
+        }
+    }
+
     override suspend fun callTool(name: String, args: JsonObject): DirectResult {
         if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
+        try { gateVisual(name) } catch (e: RemoteToolError) { recordRefusal(name, e.message ?: ""); throw e }
         val s = lock.withLock {
             session ?: run {
-                if (app.taskState.runs.value.any { it.displayId.value >= 0 }) {
-                    throw RemoteToolError("A Mika agent task is using the phone display right now. Wait for it to finish, then retry.")
-                }
                 buildSession().also { session = it; scheduleIdleClose() }
             }
         }
         s.lastUsedAt = System.currentTimeMillis()
         if (s.mode == MODE_MAIN) {
             val driver = s.main ?: throw RemoteToolError("main_screen_unavailable: main session has no driver.")
-            val result = driver.callTool(name, args)
+            val result = try { driver.callTool(name, args) } catch (e: RemoteToolError) {
+                recordRefusal(name, e.message ?: ""); throw e
+            }
             s.lastUsedAt = System.currentTimeMillis()
             return result
         }
@@ -174,11 +371,11 @@ class DirectControlManager(
                 outcome.content,
                 outcome.exec.image ?: outcome.exec.frame,
             )
-            is ActionOutcome.Refused -> DirectResult(buildJsonObject {
+            is ActionOutcome.Refused -> { recordRefusal(name, outcome.code); DirectResult(buildJsonObject {
                 outcome.content.forEach { (k, v) -> put(k, v) }
                 put("executed", false)
                 put("refusal_code", outcome.code)
-            })
+            }) }
             is ActionOutcome.Cancelled -> DirectResult(buildJsonObject {
                 put("ok", false); put("error", "cancelled"); put("executed", false)
             })
@@ -214,6 +411,9 @@ class DirectControlManager(
     }
 
     private fun closeLocked(reason: String) {
+        privacyMode = false
+        futureTapJob?.cancel(); futureTapJob = null
+        ocrTargets = emptyList()
         val s = session ?: return
         session = null
         idleJob?.cancel()
@@ -261,7 +461,7 @@ class DirectControlManager(
             }
             val androidScreen = AndroidScreen(
                 a11y, shell, display,
-                checkOtherTasks = true,
+                checkOtherTasks = false,
                 typing = { pkg -> pace.of(pkg).typing() },
                 appAccess = app.appAccess,
             )
@@ -293,8 +493,8 @@ class DirectControlManager(
             )
             val dispatcher = toolDispatcher(
                 accessedPhone,
-                visionEnabled = false,
-                stableRefs = true, inlineScreen = true, adaptiveVision = false,
+                visionEnabled = true,
+                stableRefs = true, inlineScreen = true, adaptiveVision = true,
                 appPacing = { pace.appPacing() },
                 appTempo = { pace.of(it).tempo },
                 appCapped = { pace.capped(it) },
@@ -337,101 +537,6 @@ class DirectControlManager(
         return Session(null, null, null, System.currentTimeMillis(), MODE_MAIN, driver)
     }
 
-    // ---------- Direct Chat / Muse provider inbox ----------
-
-    override suspend fun inbox(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        return inboxJson(args, timedOut = false, waitedMs = 0)
-    }
-
-    override suspend fun waitInbox(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        val waitSeconds = ((args["wait_seconds"] as? kotlinx.serialization.json.JsonPrimitive)
-            ?.content?.toIntOrNull() ?: 25).coerceIn(1, 55)
-        val kind = (args["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val started = System.currentTimeMillis()
-        val deadline = started + waitSeconds * 1000L
-        // Long-poll: wake the watcher the moment a request lands instead of
-        // making it poll on a timer. Short sleeps keep this simple and cheap;
-        // the store is in-memory.
-        while (true) {
-            if (app.directInbox.pending(kind, false, 1).isNotEmpty()) {
-                return inboxJson(args, timedOut = false, waitedMs = System.currentTimeMillis() - started)
-            }
-            val remaining = deadline - System.currentTimeMillis()
-            if (remaining <= 0) {
-                return inboxJson(args, timedOut = true, waitedMs = System.currentTimeMillis() - started)
-            }
-            delay(minOf(250L, remaining))
-        }
-    }
-
-    private fun inboxJson(args: JsonObject, timedOut: Boolean, waitedMs: Long): JsonObject {
-        val store = app.directInbox
-        val limit = (args["limit"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 20
-        val kind = (args["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val includeAnswered = (args["include_answered"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true"
-        val entries = store.pending(kind, includeAnswered, limit)
-        return buildJsonObject {
-            put("ok", true)
-            put("pending", store.pendingCount())
-            put("timed_out", timedOut)
-            put("waited_ms", waitedMs)
-            put("entries", kotlinx.serialization.json.buildJsonArray {
-                entries.forEach { e ->
-                    add(buildJsonObject {
-                        put("id", e.id); put("kind", e.kind); put("text", e.text)
-                        e.conversationId?.let { put("conversation_id", it) }
-                        e.payload?.let { put("payload", it) }
-                        put("created_at", e.createdAt)
-                        put("answered", e.answered)
-                        e.reply?.let { put("reply", it) }
-                    })
-                }
-            })
-        }
-    }
-
-    override suspend fun reply(args: JsonObject): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        val id = (args["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-            ?: throw RemoteToolError("direct_reply needs the inbox entry id.")
-        val text = (args["text"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-            ?: throw RemoteToolError("direct_reply needs reply text.")
-        val store = app.directInbox
-        val entry = store.get(id)
-            ?: throw RemoteToolError("Unknown inbox id: $id. Read direct_inbox first.")
-        if (entry.answered) {
-            return buildJsonObject {
-                put("ok", true); put("id", entry.id); put("kind", entry.kind)
-                put("already_answered", true); put("pending", store.pendingCount())
-            }
-        }
-        // Chat replies land in the conversation as the desk turn's outcome; the store
-        // change reloads the chat UI. A cancelled turn (note set) refuses the reply.
-        val convId = entry.conversationId
-        if (entry.kind == DirectChatStore.KIND_CHAT && convId != null) {
-            val turn = app.conversations.turns(convId).firstOrNull { it.runId == id }
-            if (turn?.note != null) {
-                store.answer(id, text)
-                throw RemoteToolError("cancelled: the user cancelled this message; do not retry.")
-            }
-            if (turn != null) {
-                app.conversations.updateTurn(convId, id) { it.copy(outcome = text) }
-            } else {
-                app.conversations.append(convId, com.wangzan101.mika.core.agent.Turn(
-                    entry.text, text, com.wangzan101.mika.core.agent.DeskTurn.STATUS,
-                    runId = id, atMs = entry.createdAt,
-                ))
-            }
-        }
-        val updated = store.answer(id, text) ?: entry
-        return buildJsonObject {
-            put("ok", true); put("id", updated.id); put("kind", updated.kind)
-            put("pending", store.pendingCount())
-        }
-    }
-
     companion object {
         const val MODE_BACKGROUND = "background"
         const val MODE_MAIN = "main"
@@ -440,5 +545,8 @@ class DirectControlManager(
         private const val A11Y_WAIT_MS = 15_000L
         private const val IDLE_TIMEOUT_MS = 5 * 60_000L
         private const val IDLE_CHECK_MS = 30_000L
+        private const val SCREENSHOT_QUOTA = 20
+        private const val QUOTA_WINDOW_MS = 10 * 60_000L
+        private val VISUAL_TOOLS = setOf("phone_screenshot", "phone_observe", "phone_list_elements", "phone_extract", "phone_collect")
     }
 }

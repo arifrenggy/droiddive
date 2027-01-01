@@ -4,12 +4,10 @@ import java.net.URLEncoder
 
 /** Mika 对外的地址都在这里:仓库、问题、检查更新用的两个来源。换地址只改这一处。 */
 object MikaLinks {
-    const val REPO = "https://github.com/wangzan101/Mika"
+    const val REPO = "https://github.com/arifrenggy/droiddive"
     const val README = "$REPO#readme"
     const val RELEASES = "$REPO/releases"
     const val NEW_ISSUE = "$REPO/issues/new"
-    const val X = "https://x.com/wangzan101"
-    const val X_HANDLE = "@wangzan101"
     /** 检查更新只问 GitHub 发布页(不登录,每小时有次数限制)。 */
     // DroidDive: cek update ke repo DroidDive, bukan upstream, supaya APK
     // upstream (package & signing berbeda) tidak ditawarkan ke fork ini.
@@ -31,7 +29,7 @@ object MikaLinks {
     /** 预先填进问题模板的字段(键是模板里的字段 id):Mika 版本、机型、安卓版本。 */
     fun issueFields(d: Device): Map<String, String> {
         return linkedMapOf(
-            "mika-version" to "${d.versionName} (${d.build})",
+            "droiddive-version" to "${d.versionName} (${d.build})",
             "model" to com.wangzan101.mika.core.device.DeviceIdentity.modelName(d.manufacturer, d.model),
             "system" to "${d.androidRelease} (SDK ${d.sdk})",
         )

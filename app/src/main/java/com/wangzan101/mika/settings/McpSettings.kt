@@ -1,6 +1,5 @@
 package com.wangzan101.mika.settings
 
-import com.wangzan101.mika.core.remote.RemoteOwnership
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +22,6 @@ import java.util.Base64
  */
 class McpSettings(
     private val dir: File, private val cipher: KeyCipher, private val random: SecureRandom = SecureRandom(),
-    /** 旧版按令牌摘要记任务归属:启动时把当前令牌的摘要交出去,迁到网络令牌位(同 [McpUsbSettings])。 */
-    migrateTaskOwner: (String) -> Unit = {},
 ) {
     private val file = File(dir, "mcp.json")
     private val tokenFile = File(dir, "mcp-token.bin")
@@ -40,7 +37,6 @@ class McpSettings(
         val o = runCatching { Json.parseToJsonElement(file.readText()) as? JsonObject }.getOrNull()
         _enabled = MutableStateFlow((o?.get("enabled") as? JsonPrimitive)?.booleanOrNull ?: false)
         portValue = (o?.get("port") as? JsonPrimitive)?.intOrNull?.takeIf { it in PORT_RANGE } ?: DEFAULT_PORT
-        if (tokenFile.isFile) runCatching { token() }.getOrNull()?.let { migrateTaskOwner(RemoteOwnership.of(it)) }
     }
 
     /** 换一个监听端口(电脑连接开着时由调用方重绑并重写连接信息);[port] 必须在 [PORT_RANGE] 里。 */

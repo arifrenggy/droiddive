@@ -49,7 +49,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.wangzan101.mika.settings.ui.models.refresh
 
 @Composable
 internal fun UpdateDownloadControls(release: ReleaseInfo) {

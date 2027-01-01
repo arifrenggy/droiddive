@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.wangzan101.mika.R
-import com.wangzan101.mika.ui.MarkdownText
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.ui.theme.MikaRadius
@@ -117,7 +116,7 @@ fun MikaNoticeDialog(
     MikaDialog(
         onDismissRequest = onDismiss,
         title = title?.let { { Text(it) } },
-        text = { MarkdownText(message, MikaType.Body.copy(color = MikaTheme.colors.ink2)) },
+        text = { Text(message, style = MikaType.Body, color = MikaTheme.colors.ink2) },
         confirmButton = { TextButton(onDismiss) { Text(confirmText) } },
     )
 }
