@@ -1,16 +1,18 @@
 # DroidDive — asal-usul proyek
 
-DroidDive adalah proyek Arif, dimulai sebagai fork Mika
-(https://github.com/wangzan101/Mika, Apache-2.0; teks Apache-2.0 di
-`LICENSES/Apache-2.0.txt` dan atribusi `NOTICE` utuh),
-lalu berkembang dengan fitur Direct Control, Direct Chat, mode background +
-layar utama (inspirasi Reflex), dan fondasi Muse provider. Sejak versi
-0.0.1 (package `com.droiddive.id`) ia berdiri sebagai proyek sendiri di
-repo ini; repo fork sebelumnya (`arifrenggy/arif-mika`) menjadi arsip.
+DroidDive dibangun di atas proyek open source yang sudah ada, terutama
+[Mika](https://github.com/wangzan101/Mika) (Apache-2.0; teks lisensinya di
+`LICENSES/Apache-2.0.txt` dan atribusi upstream di `NOTICE`), dengan inspirasi
+mode layar utama dan panel dari
+[Muse Reflex](https://github.com/Rafiul0008/muse-reflex) (MIT).
 
-Namespace kode tetap `com.wangzan101.mika` demi diff kecil; provider
-authorities mengikuti `${applicationId}` sehingga tidak bentrok dengan
-Mika upstream maupun Renggy Flex.
+Di atas basis tersebut, DroidDive menambahkan Direct Control (kendali MCP tanpa
+model internal), Direct Chat dengan `direct_wait`, mode background + layar utama,
+dan fondasi Muse provider. Versi 0.0.1 memakai package `com.droiddive.id`.
+
+Namespace kode internal tetap `com.wangzan101.mika` demi diff kecil terhadap
+upstream; provider authorities mengikuti `${applicationId}` sehingga tidak
+bentrok dengan aplikasi basisnya.
 
 Lisensi proyek DroidDive adalah GPL-3.0-only (`LICENSE`); bagian basis Mika
 tetap Apache-2.0 dengan atribusi upstream dipertahankan.
