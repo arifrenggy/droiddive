@@ -55,7 +55,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicInteger
@@ -96,6 +101,9 @@ class DirectControlManager(
 
     @Volatile private var session: Session? = null
     @Volatile private var privacyMode = false
+    @Volatile private var ocrTargets: List<Triple<String, Int, Int>> = emptyList()
+    private val refusals = ArrayDeque<JsonObject>()
+    private var futureTapJob: Job? = null
     private val screenshotTimes = ArrayDeque<Long>()
     private var idleJob: Job? = null
 
@@ -108,6 +116,7 @@ class DirectControlManager(
         put("privacy_mode", privacyMode)
         put("screenshot_quota_per_10min", SCREENSHOT_QUOTA)
         put("screenshots_used_10min", screenshotTimes.count { System.currentTimeMillis() - it < QUOTA_WINDOW_MS })
+        put("recent_refusals", JsonArray(refusals.toList()))
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)
@@ -174,6 +183,143 @@ class DirectControlManager(
         privacyMode = enabled; audit("privacy_mode=$enabled")
         return buildJsonObject { put("ok", true); put("privacy_mode", privacyMode) }
     }
+    override fun health(): JsonObject = buildJsonObject {
+        put("ok", true)
+        put("checks", buildJsonArray {
+            fun check(name: String, ok: Boolean, hint: String) = add(buildJsonObject {
+                put("name", name); put("ok", ok); if (!ok) put("hint", hint)
+            })
+            check("direct_control", enabled, "Ask the user to enable Direct Control in Connect AI.")
+            check("accessibility", ScreenAccessibility.instance.value != null,
+                "Ask the user to enable DroidDive in Android Accessibility settings.")
+            check("phone_helper", PhoneServices.of(app).hub.shell.value != null,
+                "Ask the user to open Phone control and restart the helper (no re-pairing).")
+            check("session", session != null, "Call direct_open first.")
+            check("privacy_mode_off", !privacyMode, "Privacy Mode blocks screen reads; direct_privacy enabled=false.")
+        })
+        put("status", status())
+    }
+
+    override fun chime(kind: String): JsonObject {
+        val tone = when (kind) {
+            "error" -> android.media.ToneGenerator.TONE_PROP_NACK
+            "attention" -> android.media.ToneGenerator.TONE_PROP_BEEP2
+            else -> android.media.ToneGenerator.TONE_PROP_ACK
+        }
+        runCatching {
+            val gen = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 60)
+            gen.startTone(tone, 220)
+            scope.launch { delay(400); runCatching { gen.release() } }
+        }
+        return buildJsonObject { put("ok", true); put("kind", kind) }
+    }
+
+    override fun futureTap(delayMs: Long, x: Int, y: Int): JsonObject {
+        if (session == null) return buildJsonObject { put("ok", false); put("error", "session_required") }
+        futureTapJob?.cancel()
+        futureTapJob = scope.launch {
+            delay(delayMs)
+            runCatching {
+                callTool("phone_tap", buildJsonObject { put("x", x.coerceIn(0, 999)); put("y", y.coerceIn(0, 999)) })
+            }.onFailure { recordRefusal("direct_future_tap", it.message ?: "future_tap_failed") }
+        }
+        audit("future_tap delay_ms=$delayMs")
+        return buildJsonObject { put("ok", true); put("delay_ms", delayMs); put("x", x); put("y", y) }
+    }
+
+    override suspend fun ocrTargets(): JsonObject {
+        // callTool applies Privacy Mode + screenshot quota gates.
+        val shot = callTool("phone_screenshot", JsonObject(emptyMap()))
+        val png = shot.imagePng ?: return buildJsonObject { put("ok", false); put("error", "screenshot_unavailable") }
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+            ?: return buildJsonObject { put("ok", false); put("error", "screenshot_unavailable") }
+        val lines = com.wangzan101.mika.cap.phone.a11y.PhoneOcr.read(bmp)
+        ocrTargets = lines.map { line ->
+            val cx = (line.bounds.getOrElse(0) { 0 } + line.bounds.getOrElse(2) { 0 }) / 2
+            val cy = (line.bounds.getOrElse(1) { 0 } + line.bounds.getOrElse(3) { 0 }) / 2
+            Triple(line.text, cx, cy)
+        }
+        return buildJsonObject {
+            put("ok", true); put("count", lines.size)
+            put("targets", buildJsonArray {
+                lines.forEachIndexed { i, line -> add(buildJsonObject {
+                    put("n", i + 1); put("text", line.text)
+                    put("center", buildJsonObject { put("x", ocrTargets[i].second); put("y", ocrTargets[i].third) })
+                    put("bounds", buildJsonArray { line.bounds.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                }) }
+            })
+        }
+    }
+
+    override suspend fun tapTarget(n: Int): JsonObject {
+        val target = ocrTargets.getOrNull(n - 1)
+            ?: return buildJsonObject { put("ok", false); put("error", "target_not_found"); put("hint", "Call direct_ocr_targets first.") }
+        val result = callTool("phone_tap", buildJsonObject { put("x", target.second); put("y", target.third) })
+        return buildJsonObject {
+            result.structured.forEach { (k, v) -> put(k, v) }
+            put("target", n); put("text", target.first)
+        }
+    }
+
+    private fun routesFile() = java.io.File(app.filesDir, "direct-routes.json")
+    private fun loadRoutes(): MutableMap<String, JsonArray> = runCatching {
+        val obj = kotlinx.serialization.json.Json.parseToJsonElement(routesFile().readText()).jsonObject
+        obj.mapValues { it.value as JsonArray }.toMutableMap()
+    }.getOrElse { mutableMapOf() }
+    private fun saveRoutes(routes: Map<String, JsonArray>) {
+        routesFile().writeText(buildJsonObject { routes.forEach { (k, v) -> put(k, v) } }.toString())
+    }
+
+    override suspend fun route(action: String, name: String, steps: JsonArray?): JsonObject {
+        val routes = loadRoutes()
+        return when (action) {
+            "list" -> buildJsonObject {
+                put("ok", true)
+                put("routes", buildJsonArray { routes.keys.sorted().forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            }
+            "get" -> buildJsonObject {
+                put("ok", routes[name] != null); routes[name]?.let { put("steps", it) }
+            }
+            "remember" -> {
+                if (name.isBlank() || steps == null || steps.isEmpty())
+                    return buildJsonObject { put("ok", false); put("error", "route_needs_name_and_steps") }
+                val allowed = steps.all { step ->
+                    (step as? JsonObject)?.get("tool")?.jsonPrimitive?.contentOrNull in
+                        com.wangzan101.mika.core.remote.DirectTools.ALLOWLIST
+                }
+                if (!allowed) return buildJsonObject { put("ok", false); put("error", "route_step_not_allowed") }
+                routes[name] = steps; saveRoutes(routes); audit("route_remember name=$name")
+                buildJsonObject { put("ok", true); put("name", name); put("steps", steps.size) }
+            }
+            "forget" -> {
+                val removed = routes.remove(name) != null
+                if (removed) saveRoutes(routes)
+                buildJsonObject { put("ok", removed); put("name", name) }
+            }
+            else -> buildJsonObject { put("ok", false); put("error", "route_action_unknown") }
+        }
+    }
+
+    private fun recordRefusal(tool: String, error: String) {
+        val code = error.substringBefore(':').trim().ifBlank { "error" }
+        val hint = when (code) {
+            "privacy_mode" -> "Privacy Mode is on; ask the user, then direct_privacy enabled=false."
+            "screenshot_quota" -> "Use phone_observe text instead of screenshots."
+            "app_in_use_by_user" -> "The user is using that app; do not seize it, ask or wait."
+            "user_took_over" -> "Close, ask the user, then reopen main mode explicitly."
+            "confirmation_required" -> "Risky step needs on-phone confirmation; it cannot be approved via MCP."
+            "phone_unavailable" -> "Ask the user to restart the phone helper in Phone control."
+            else -> "Call direct_health for the checklist."
+        }
+        synchronized(refusals) {
+            refusals.addLast(buildJsonObject {
+                put("at", System.currentTimeMillis()); put("tool", tool); put("code", code); put("hint", hint)
+            })
+            while (refusals.size > 10) refusals.removeFirst()
+        }
+        audit("refusal tool=$tool code=$code")
+    }
+
     private fun audit(event: String) {
         runCatching {
             val f = java.io.File(app.filesDir, "direct-audit.log")
@@ -197,7 +343,7 @@ class DirectControlManager(
 
     override suspend fun callTool(name: String, args: JsonObject): DirectResult {
         if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
-        gateVisual(name)
+        try { gateVisual(name) } catch (e: RemoteToolError) { recordRefusal(name, e.message ?: ""); throw e }
         val s = lock.withLock {
             session ?: run {
                 buildSession().also { session = it; scheduleIdleClose() }
@@ -206,7 +352,9 @@ class DirectControlManager(
         s.lastUsedAt = System.currentTimeMillis()
         if (s.mode == MODE_MAIN) {
             val driver = s.main ?: throw RemoteToolError("main_screen_unavailable: main session has no driver.")
-            val result = driver.callTool(name, args)
+            val result = try { driver.callTool(name, args) } catch (e: RemoteToolError) {
+                recordRefusal(name, e.message ?: ""); throw e
+            }
             s.lastUsedAt = System.currentTimeMillis()
             return result
         }
@@ -223,11 +371,11 @@ class DirectControlManager(
                 outcome.content,
                 outcome.exec.image ?: outcome.exec.frame,
             )
-            is ActionOutcome.Refused -> DirectResult(buildJsonObject {
+            is ActionOutcome.Refused -> { recordRefusal(name, outcome.code); DirectResult(buildJsonObject {
                 outcome.content.forEach { (k, v) -> put(k, v) }
                 put("executed", false)
                 put("refusal_code", outcome.code)
-            })
+            }) }
             is ActionOutcome.Cancelled -> DirectResult(buildJsonObject {
                 put("ok", false); put("error", "cancelled"); put("executed", false)
             })
@@ -264,6 +412,8 @@ class DirectControlManager(
 
     private fun closeLocked(reason: String) {
         privacyMode = false
+        futureTapJob?.cancel(); futureTapJob = null
+        ocrTargets = emptyList()
         val s = session ?: return
         session = null
         idleJob?.cancel()

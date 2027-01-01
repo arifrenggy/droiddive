@@ -26,6 +26,7 @@ import com.wangzan101.mika.device.AndroidDeviceAccess
 import com.wangzan101.mika.settings.McpSettings
 import com.wangzan101.mika.settings.McpUsbSettings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
@@ -65,6 +66,21 @@ class McpRuntime(
     /** Arif Mika Direct Control:开关(默认关)与直控会话;开着时 MCP 多出 direct dan phone 工具。 */
     val directSettings = (context.applicationContext as com.wangzan101.mika.MikaApp).directSettings
     val directControl = com.wangzan101.mika.direct.DirectControlManager(context, directSettings)
+
+    init {
+        // Watchdog: if a connection the user enabled died silently (MIUI kill, tunnel
+        // drop), try to bring the foreground service back. Boot/package-replaced
+        // recovery already exists; this covers deaths while the process lives.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                if (active && _state.value !is McpServerState.Listening && !remoteOn) {
+                    MikaLog.w(TAG, "watchdog: enabled connection not running, restarting")
+                    ensureRunning()
+                }
+            }
+        }
+    }
 
     /** Direct Control 开关:关掉时立刻结束正在进行的直控会话。 */
     fun setDirectEnabled(on: Boolean) {

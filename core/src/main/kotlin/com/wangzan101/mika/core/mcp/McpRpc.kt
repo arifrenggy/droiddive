@@ -316,6 +316,14 @@ private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote
             "stop at once, direct_close, and only resume after asking. Risky steps (payment, sending, " +
             "calls, uninstall) return confirmation_required and can only be approved by the user on the " +
             "phone, never by you. Never ask for or print the access token.\n\n" +
+            "SPEED AND RELIABILITY. direct_batch steps may carry expect {text_contains, app, ok} assertions, and " +
+            "diff:true returns the element-name diff before/after. direct_fast dispatches one whitelisted action " +
+            "(observe/home/back/recents/notifications/launch). direct_future_tap schedules a tap up to 30s ahead. " +
+            "When the accessibility tree is sparse, direct_ocr_targets returns numbered on-device OCR targets and " +
+            "direct_tap_target taps one. direct_route remembers named step sequences only with the user's explicit " +
+            "consent. If a tool fails unexpectedly, call direct_health for the checklist and recent refusal " +
+            "diagnostics. direct_say shows a subtitle pill, direct_annotate points with an ink box on the main " +
+            "screen, direct_chime plays a short done/error/attention sound, and direct_privacy blocks screen reads.\n\n" +
             "VOICE COMMANDS. The user can press-to-talk in the app; spoken commands queue for you. " +
             "Keep direct_command_wait running to receive them, execute each with Direct Control, then " +
             "report with direct_command_done so the user sees the status. The app also has a live voice " +

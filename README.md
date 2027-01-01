@@ -18,7 +18,12 @@ Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Ve
 - **Dua mode layar**: background (layar virtual) dan layar utama dengan safeguard sentuh (`user_took_over`).
 - **Koneksi**: remote/Tailscale, USB, Wi-Fi, token akses, Connect AI.
 - **Phone control**: helper + wireless debugging, Accessibility, self-check kompatibilitas.
-- **Subtitle & tinta**: `direct_say` (pill status di layar utama), `direct_annotate` (label penunjuk), ripple ketuk agen terlihat.
+- **Subtitle, tinta & HUD**: `direct_say` (pill status di layar utama), `direct_annotate` (kotak tinta + label tepat di titik, overlay click-through dua jendela), ripple cincin di titik ketuk agen, `direct_chime` (bunyi singkat selesai/gagal/perhatian).
+- **OCR target bernomor**: `direct_ocr_targets` membaca teks layar dengan OCR lokal (ML Kit) dan memberi target bernomor; `direct_tap_target` mengetuk nomor pilihan. Berguna saat pohon Accessibility miskin; tetap tunduk Privacy Mode dan kuota screenshot.
+- **Batch ber-assertion & diff**: langkah `direct_batch` bisa membawa `expect` (`text_contains`, `app`, `ok`) yang diperiksa setelah langkah jalan; `diff:true` mengembalikan perbedaan nama elemen sebelum/sesudah batch.
+- **Fast dispatch & future tap**: `direct_fast` menjalankan satu aksi whitelist (observe/home/back/recents/notifications/launch) tanpa overhead batch; `direct_future_tap` menjadwalkan ketuk sampai 30 detik ke depan dan batal otomatis saat sesi ditutup.
+- **Route memory**: `direct_route` menyimpan urutan langkah bernama (remember/list/forget/run) hanya bila pengguna setuju menyimpannya; menjalankannya tetap lewat gerbang keamanan yang sama.
+- **Diagnostik & kesehatan**: `direct_health` memberi checklist (switch, Accessibility, helper, sesi, Privacy Mode) plus penolakan terakhir beserta petunjuknya; watchdog mencoba menghidupkan lagi koneksi yang mati diam-diam, dan pemulihan setelah boot/update tetap berjalan.
 - **Privacy Mode & kuota**: `direct_privacy` memblokir screenshot/baca elemen selama sesi; screenshot dibatasi 20 per 10 menit dengan audit lokal tanpa isi layar.
 - **Keamanan**: daftar aplikasi terlarang, konfirmasi di ponsel untuk langkah berisiko (`confirmation_required`, agen tidak bisa menyetujui sendiri), `app_in_use_by_user`, indikator kontrol layar utama.
 - **Suara**: tekan-bicara antrean perintah, sesi live OpenAI Realtime dengan VAD dan barge-in, indikator mikrofon jelas (mikrofon hanya aktif saat Anda menekan/sesi berjalan).
