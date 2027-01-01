@@ -551,7 +551,10 @@ class DirectTools(private val port: DirectPort) {
                 val schema = runCatching {
                     json.parseToJsonElement(tool.def.spec().parametersJsonSchema) as JsonObject
                 }.getOrElse { emptySchema }
-                RemoteTool(tool.name, tool.description, schema, tool.risk == Risk.Read)
+                // A broken prompt template must never take the whole MCP server
+                // down (HTTP 500 on initialize): fall back to the tool name.
+                val description = runCatching { tool.description }.getOrElse { tool.name }
+                RemoteTool(tool.name, description, schema, tool.risk == Risk.Read)
             }
         }
     }

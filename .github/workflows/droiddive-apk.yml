@@ -63,6 +63,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+      - name: Test MCP tool registration (regression HTTP 500)
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :core:test --tests "com.wangzan101.mika.core.remote.DirectToolsTest" --tests "com.wangzan101.mika.core.mcp.McpRpcTest" --stacktrace 2>&1 | tee test.log
       - name: Build release APK (unsigned)
         shell: bash
         run: |
