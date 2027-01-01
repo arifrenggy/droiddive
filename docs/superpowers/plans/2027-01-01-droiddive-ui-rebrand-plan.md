@@ -99,3 +99,19 @@ Rekomendasi: **Arah A**. Beda jelas dari Mika, cocok dengan identitas hitam puti
 - Layar utama, chat, pengaturan, Tentang, kapsul, dan Connect AI terasa DroidDive, bukan Mika.
 - Semua fitur di checklist berfungsi sama seperti sebelum rebrand, dibuktikan test Arif.
 - Build hijau di `main` setelah merge yang disetujui Arif.
+
+## 11. Pembaruan aplikasi harus mengarah ke DroidDive (tambahan Arif)
+
+Keadaan sekarang, terverifikasi di kode branch `ui/droiddive-bw-logo`, file `about/MikaLinks.kt`:
+
+- **Sudah benar:** `LATEST_RELEASE_API = https://api.github.com/repos/arifrenggy/droiddive/releases/latest` — cek update otomatis sudah ke repo DroidDive, bukan upstream. Ini warisan perbaikan Tahap 1 yang diteruskan saat repo DroidDive dibuat.
+- **Masih ke Mika/upstream:** `REPO = https://github.com/wangzan101/Mika`, dan turunannya `README`, `RELEASES` (halaman rilis), `NEW_ISSUE`, plus `X = https://x.com/wangzan101`. Artinya tombol/link di halaman Tentang yang membuka repo, rilis, atau laporan masalah masih membawa pengguna ke Mika.
+- Teks update di `strings_about.xml` juga masih menyebut Mika ("Versi baru Mika siap", dll), masuk sapuan teks langkah 1-2.
+
+Rencana perbaikan (langkah 2b, bersama halaman Tentang):
+
+1. `REPO` → `https://github.com/arifrenggy/droiddive`; `README`/`RELEASES`/`NEW_ISSUE` mengikuti otomatis karena turunan `REPO`.
+2. Link X upstream dihapus dari UI atau diganti bila DroidDive punya akun sendiri. Keputusan Arif.
+3. Pastikan tombol "Periksa pembaruan" dan unduhan update hanya memakai `LATEST_RELEASE_API` DroidDive; tidak ada mirror/URL unduhan upstream yang tersisa (`UpdateMirrors.kt` diaudit, mirror generik boleh, alamat rilis harus DroidDive).
+4. Syarat rilis: agar cek update benar-benar menemukan versi baru, repo DroidDive harus menerbitkan GitHub Release dengan APK arm64 terlampir dan versionCode naik. Selama belum ada Release, cek update akan menjawab tidak ada versi baru — itu perilaku benar, bukan error. Keputusan Arif kapan rilis pertama diterbitkan.
+5. Verifikasi: grep `wangzan101` di kode UI hanya boleh tersisa di atribusi lisensi; test tombol Tentang dan Periksa pembaruan di HP Arif membuka repo DroidDive.
