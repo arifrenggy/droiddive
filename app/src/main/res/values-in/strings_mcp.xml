@@ -116,4 +116,11 @@
     <string name="connect_step_url">URL</string>
     <string name="connect_step_code">Kode</string>
     <string name="connect_step_message">Petunjuk koneksi</string>
+    <string name="direct_agent_online">Agen eksternal online — balasan Direct Chat otomatis</string>
+    <string name="direct_agent_offline">Belum ada agen eksternal menunggu — balasan menunggu agen terhubung</string>
+    <string name="direct_webhook_title">Webhook Direct Chat</string>
+    <string name="direct_webhook_none">Belum ada webhook terdaftar. Agen yang terhubung bisa mendaftarkannya dengan direct_webhook_set, atau menjaga loop direct_wait tetap jalan.</string>
+    <string name="direct_webhook_remove">Hapus webhook</string>
+    <string name="direct_auto_reply_hint">Agar balasan otomatis, agen yang terhubung mendaftarkan webhook (direct_webhook_set) atau terus memanggil direct_wait dalam loop lalu menjawab dengan direct_reply.</string>
+    <string name="direct_agent_online_short">agen online</string>
 </resources>

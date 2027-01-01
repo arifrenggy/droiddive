@@ -536,8 +536,9 @@ fun ChatScreen(
                         }
                     }
                 }
-                // Renggy Flex Direct Chat: no provider, Direct Control on.
+                // Direct Chat: no provider, Direct Control on. Presence dot = agent waiting/webhook.
                 val directOn by vm.directEnabled.collectAsState()
+                val agentOnline by com.wangzan101.mika.direct.DirectWebhook.agentOnline.collectAsState()
                 if (directOn && com.wangzan101.mika.settings.Problem.NoModel in check.problems) {
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 4.dp),
@@ -545,7 +546,8 @@ fun ChatScreen(
                     ) {
                         GlassSurface(haze = haze, modifier = Modifier.testTag("chat-direct-pill")) {
                             Text(
-                                stringResource(R.string.direct_chat_mode),
+                                stringResource(R.string.direct_chat_mode) +
+                                    if (agentOnline) " · " + stringResource(R.string.direct_agent_online_short) else "",
                                 style = MikaType.Hint, color = c.ink2, maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
