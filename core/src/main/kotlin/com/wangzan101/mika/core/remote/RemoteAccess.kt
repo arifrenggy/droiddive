@@ -126,4 +126,4 @@ class RemoteAccess(
     }
 }
 
-enum class RemoteOwnership { NETWORK, USB }
+object RemoteOwnership { const val NETWORK = "network"; const val USB = "usb" }

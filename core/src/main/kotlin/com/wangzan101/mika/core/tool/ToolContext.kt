@@ -83,25 +83,6 @@ internal class ToolContext(
     fun linkListed(uri: String?, pkg: String?): Boolean =
         (uri to pkg) in allowedLinks || LinkPolicy.onSite(uri, pkg, linkSites)
 
-    private val saved = mutableListOf<Change>()
-    val savedChanges: List<Change> get() = synchronized(saved) { saved.toList() }
-    fun noteSaved(c: Change) = synchronized(saved) { saved += c }
-
-    /** 最近一次 memory_search 返回的稳定编号;null 表示本任务还没搜过,空列表表示最近搜不到。 */
-    @Volatile private var memoryCandidates: List<String>? = null
-    fun noteMemorySearch(ids: List<String>) { memoryCandidates = ids }
-    fun memorySearchCandidates(): List<String>? = memoryCandidates
-
-    private val memoryRefusals = mutableSetOf<String>()
-    /**
-     * 记一次按规矩不收的记忆写入;返回这一次还算不算「只是答复、不计入连续失败」:头一回不收这一条,
-     * 而且本任务不收的还没超过 [MAX_QUIET_MEMORY_REFUSALS] 条。同一条被原样再提(答复里说了别再试)、或者不收的攒得太多,
-     * 就照常计失败,交给连续失败的守卫去停——手机上默认不限步数,不能指望步数上限兜底。
-     */
-    fun noteMemoryRefusal(key: String): Boolean =
-        synchronized(memoryRefusals) { memoryRefusals.add(key) && memoryRefusals.size <= MAX_QUIET_MEMORY_REFUSALS }
-
-    /** 这次调用的工具会由分发器报实际效果(effect):「没变化」由效果来说,这里不另提示。 */
     var reportsEffect = false
 
     /** 这次调用里能力为节奏有意停下的时间(见 [ToolExecution.waitMs]);能力在停下时往上加,分发器每次调用清零后交进结果。 */

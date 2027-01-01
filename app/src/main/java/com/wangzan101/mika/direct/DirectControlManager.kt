@@ -42,6 +42,7 @@ import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.settings.DirectControlSettings
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.Prerequisites
+import com.wangzan101.mika.voice.VoiceCommandQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -108,6 +109,26 @@ class DirectControlManager(
             put("idle_timeout_ms", IDLE_TIMEOUT_MS)
             put("last_used_ms_ago", System.currentTimeMillis() - it.lastUsedAt)
         }
+    }
+
+    override suspend fun nextVoiceCommand(waitSeconds: Int): JsonObject {
+        val deadline = System.currentTimeMillis() + waitSeconds * 1000L
+        while (true) {
+            VoiceCommandQueue.nextQueued()?.let { cmd ->
+                return buildJsonObject {
+                    put("ok", true)
+                    put("command", buildJsonObject { put("id", cmd.id); put("text", cmd.text); put("at", cmd.at) })
+                }
+            }
+            if (System.currentTimeMillis() >= deadline) break
+            delay(250)
+        }
+        return buildJsonObject { put("ok", true); put("command", kotlinx.serialization.json.JsonNull) }
+    }
+
+    override fun finishVoiceCommand(id: String, ok: Boolean, note: String): JsonObject {
+        VoiceCommandQueue.finish(id, ok, note)
+        return buildJsonObject { put("ok", true) }
     }
 
     override suspend fun open(mode: String): JsonObject {

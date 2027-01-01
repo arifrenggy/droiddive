@@ -52,6 +52,12 @@ interface DirectPort {
     /** Run one allowlisted internal phone tool by name with JSON arguments. */
     suspend fun callTool(name: String, args: JsonObject): DirectResult
 
+    /** Next queued voice command (long-poll up to waitSeconds), or empty. */
+    suspend fun nextVoiceCommand(waitSeconds: Int): JsonObject =
+        buildJsonObject { put("ok", true); put("command", kotlinx.serialization.json.JsonNull) }
+    fun finishVoiceCommand(id: String, ok: Boolean, note: String): JsonObject =
+        buildJsonObject { put("ok", true) }
+
 }
 
 class DirectTools(private val port: DirectPort) {
@@ -66,6 +72,12 @@ class DirectTools(private val port: DirectPort) {
         CLOSE -> DirectResult(port.close())
         STATUS -> DirectResult(port.status())
         BATCH -> batch(args)
+        COMMAND_WAIT -> DirectResult(port.nextVoiceCommand(
+            (args["wait_seconds"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 25).coerceIn(0, 55)))
+        COMMAND_DONE -> DirectResult(port.finishVoiceCommand(
+            args["id"]?.jsonPrimitive?.contentOrNull ?: "",
+            args["ok"]?.jsonPrimitive?.booleanOrNull ?: true,
+            args["note"]?.jsonPrimitive?.contentOrNull ?: ""))
         in ALLOWLIST -> port.callTool(name, args)
         else -> throw RemoteToolError("Unknown tool: $name")
     }
@@ -130,6 +142,8 @@ class DirectTools(private val port: DirectPort) {
         const val CLOSE = "direct_close"
         const val STATUS = "direct_status"
         const val BATCH = "direct_batch"
+        const val COMMAND_WAIT = "direct_command_wait"
+        const val COMMAND_DONE = "direct_command_done"
         const val MAX_BATCH_STEPS = 30
 
         /** Phase-2 allowlist: core phone control on the background display. */
@@ -211,6 +225,25 @@ class DirectTools(private val port: DirectPort) {
                     })
                     put("stop_on_error", buildJsonObject { put("type", "boolean") })
                 }, listOf("steps")), false,
+            ),
+            RemoteTool(
+                COMMAND_WAIT,
+                "Wait for the user's next spoken command (press-to-talk in the app). Long-polls up to " +
+                    "wait_seconds (max 55). Returns {command:{id,text}} or command:null. When you get a " +
+                    "command, execute it with Direct Control phone_* tools, then report with direct_command_done. " +
+                    "Keep this loop running to receive voice commands.",
+                schema(buildJsonObject {
+                    put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 0); put("maximum", 55) })
+                }), true,
+            ),
+            RemoteTool(
+                COMMAND_DONE,
+                "Report a voice command finished (ok true/false, short note shown to the user).",
+                schema(buildJsonObject {
+                    put("id", buildJsonObject { put("type", "string") })
+                    put("ok", buildJsonObject { put("type", "boolean") })
+                    put("note", buildJsonObject { put("type", "string") })
+                }, listOf("id")), false,
             ),
         )
 
