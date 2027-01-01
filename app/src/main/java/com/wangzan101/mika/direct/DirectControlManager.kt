@@ -60,7 +60,7 @@ import kotlinx.serialization.json.put
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Arif Mika Direct Control session (fork addition).
+ * DroidDive Direct Control session (fork addition).
  *
  * One session at a time: it holds the phone seat (refusing to open while a Mika agent
  * task is using a display), a background virtual display, and a [toolDispatcher]
@@ -111,7 +111,7 @@ class DirectControlManager(
     }
 
     override suspend fun open(mode: String): JsonObject {
-        if (!enabled) throw RemoteToolError("Direct Control is off on the phone. Ask the user to enable it in Renggy Flex settings (Connect AI).")
+        if (!enabled) throw RemoteToolError("Direct Control is off on the phone. Ask the user to enable it in DroidDive settings (Connect AI).")
         val wanted = if (mode == MODE_MAIN) MODE_MAIN else MODE_BACKGROUND
         lock.withLock {
             session?.let {
@@ -244,14 +244,14 @@ class DirectControlManager(
         try {
             val shell = withTimeoutOrNull(SHELL_WAIT_MS) { binding.shell.filterNotNull().first() }
                 ?: throw RemoteToolError(
-                    "phone_unavailable: the phone helper is not running. Ask the user to open Renggy Flex and " +
+                    "phone_unavailable: the phone helper is not running. Ask the user to open DroidDive and " +
                         "finish phone-control setup (wireless debugging pairing), then retry direct_open."
                 )
             val a11y = AccessibilityRepair.awaitService(
                 ScreenAccessibility.instance, phoneServices.recovery.accessibilityRepair.phase, A11Y_WAIT_MS,
             ) ?: throw RemoteToolError(
                 "phone_unavailable: the accessibility service is not running. Ask the user to enable " +
-                    "Renggy Flex in Android Accessibility settings, then retry direct_open."
+                    "DroidDive in Android Accessibility settings, then retry direct_open."
             )
             val display = LazyAgentDisplay(metrics.widthPixels, metrics.heightPixels, sizeOf = { it.width to it.height }) {
                 withContext(Dispatchers.IO) {
@@ -330,7 +330,7 @@ class DirectControlManager(
             ScreenAccessibility.instance, PhoneServices.of(app).recovery.accessibilityRepair.phase, A11Y_WAIT_MS,
         ) ?: throw RemoteToolError(
             "phone_unavailable: the accessibility service is not running. Ask the user to enable " +
-                "Renggy Flex in Android Accessibility settings, then retry direct_open."
+                "DroidDive in Android Accessibility settings, then retry direct_open."
         )
         val driver = MainScreenDriver(app)
         driver.start()
@@ -341,6 +341,32 @@ class DirectControlManager(
 
     override suspend fun inbox(args: JsonObject): JsonObject {
         if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
+        return inboxJson(args, timedOut = false, waitedMs = 0)
+    }
+
+    override suspend fun waitInbox(args: JsonObject): JsonObject {
+        if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
+        val waitSeconds = ((args["wait_seconds"] as? kotlinx.serialization.json.JsonPrimitive)
+            ?.content?.toIntOrNull() ?: 25).coerceIn(1, 55)
+        val kind = (args["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        val started = System.currentTimeMillis()
+        val deadline = started + waitSeconds * 1000L
+        // Long-poll: wake the watcher the moment a request lands instead of
+        // making it poll on a timer. Short sleeps keep this simple and cheap;
+        // the store is in-memory.
+        while (true) {
+            if (app.directInbox.pending(kind, false, 1).isNotEmpty()) {
+                return inboxJson(args, timedOut = false, waitedMs = System.currentTimeMillis() - started)
+            }
+            val remaining = deadline - System.currentTimeMillis()
+            if (remaining <= 0) {
+                return inboxJson(args, timedOut = true, waitedMs = System.currentTimeMillis() - started)
+            }
+            delay(minOf(250L, remaining))
+        }
+    }
+
+    private fun inboxJson(args: JsonObject, timedOut: Boolean, waitedMs: Long): JsonObject {
         val store = app.directInbox
         val limit = (args["limit"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() ?: 20
         val kind = (args["kind"] as? kotlinx.serialization.json.JsonPrimitive)?.content
@@ -349,6 +375,8 @@ class DirectControlManager(
         return buildJsonObject {
             put("ok", true)
             put("pending", store.pendingCount())
+            put("timed_out", timedOut)
+            put("waited_ms", waitedMs)
             put("entries", kotlinx.serialization.json.buildJsonArray {
                 entries.forEach { e ->
                     add(buildJsonObject {

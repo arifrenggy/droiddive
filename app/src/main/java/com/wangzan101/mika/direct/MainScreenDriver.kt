@@ -41,7 +41,7 @@ import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 
 /**
- * Renggy Flex main-screen mode (fork addition): drives the user's own screen live,
+ * DroidDive main-screen mode (fork addition): drives the user's own screen live,
  * like Reflex, through the existing Accessibility service. This is a deliberately
  * minimal path (upstream AndroidScreen is bound to the virtual display): observe,
  * screenshot, tap, scroll, swipe, type, clear, back/home/recents and launch app.
@@ -78,7 +78,7 @@ class MainScreenDriver(private val app: MikaApp) {
                 touchable = false,
             ) {
                 BasicText(
-                    "Renggy Flex · layar utama dikendalikan Muse · sentuh untuk berhenti",
+                    "DroidDive · layar utama dikendalikan Muse · sentuh untuk berhenti",
                     style = TextStyle(color = Color.White, fontSize = 12.sp),
                     modifier = Modifier
                         .background(Color(0xCC111111), RoundedCornerShape(50))
@@ -147,7 +147,7 @@ class MainScreenDriver(private val app: MikaApp) {
     private fun service(): ScreenAccessibility = ScreenAccessibility.instance.value
         ?: throw RemoteToolError(
             "phone_unavailable: the accessibility service is not running. Ask the user to enable " +
-                "Renggy Flex in Android Accessibility settings, then retry."
+                "DroidDive in Android Accessibility settings, then retry."
         )
 
     private fun topPackage(): String? =

@@ -16,13 +16,13 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // Arif Mika fork: applicationId sendiri supaya bisa install berdampingan
+        // DroidDive: applicationId sendiri supaya bisa install berdampingan
         // dengan Mika upstream. Namespace kode tetap com.wangzan101.mika.
-        applicationId = "com.arifrenggy.mika"
+        applicationId = "com.droiddive.id"
         minSdk = 29
         targetSdk = 35
-        versionCode = 75
-        versionName = "0.1.74"
+        versionCode = 1
+        versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         // 关于页版本号后的 Beta 标记;出正式版时改成 false

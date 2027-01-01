@@ -10,7 +10,7 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Renggy Flex Direct Chat / Muse provider inbox (fork addition).
+ * DroidDive Direct Chat / Muse provider inbox (fork addition).
  *
  * Requests that would normally go to an internal model land here instead: chat
  * messages the user types in the app (kind=chat) and structured model requests

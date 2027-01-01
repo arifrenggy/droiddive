@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** Arif Mika Direct Control: allowlist bridging, session tools, switch gating. */
+/** DroidDive Direct Control: allowlist bridging, session tools, switch gating. */
 class DirectToolsTest {
 
     private class FakePort(override val enabled: Boolean = true) : DirectPort {
@@ -31,6 +31,8 @@ class DirectToolsTest {
         }
         override suspend fun inbox(args: JsonObject): JsonObject =
             buildJsonObject { put("ok", true); put("pending", 1) }
+        override suspend fun waitInbox(args: JsonObject): JsonObject =
+            buildJsonObject { put("ok", true); put("pending", 1); put("timed_out", false) }
         override suspend fun reply(args: JsonObject): JsonObject =
             buildJsonObject { put("ok", true); put("id", args["id"] ?: JsonPrimitive("")) }
     }
@@ -39,7 +41,7 @@ class DirectToolsTest {
         val tools = DirectTools(FakePort())
         val names = tools.tools.map { it.name }
         assertTrue(names.containsAll(listOf("direct_open", "direct_close", "direct_status",
-            "direct_batch", "direct_inbox", "direct_reply")))
+            "direct_batch", "direct_inbox", "direct_reply", "direct_wait")))
         assertTrue(names.containsAll(listOf("phone_observe", "phone_launch_app", "phone_run", "phone_tap", "phone_screenshot")))
         // Brain-role, vision-model and root tools stay out.
         for (banned in listOf("do_each", "spawn_agent", "ask_user", "hand_to_user", "end_not_done",

@@ -20,8 +20,8 @@ import javax.crypto.SecretKey
 import javax.net.ssl.SSLException
 
 internal fun adbPairingName(applicationId: String, model: String): String {
-    val suffix = applicationId.substringAfter("com.arifrenggy.mika.", "")
-    return if (suffix.isEmpty()) "mika@$model" else "mika-$suffix@$model"
+    val suffix = applicationId.substringAfter("com.droiddive.id.", "")
+    return if (suffix.isEmpty()) "droiddive@$model" else "droiddive-$suffix@$model"
 }
 
 /** Android 上的 adb 身份与 TLS:钥匙用 Keystore 里的 AES 密钥包装后放在 App 私有目录;导出密钥走平台 TLS。 */
