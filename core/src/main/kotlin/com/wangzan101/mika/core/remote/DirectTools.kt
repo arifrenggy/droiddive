@@ -57,6 +57,12 @@ interface DirectPort {
         buildJsonObject { put("ok", true); put("command", kotlinx.serialization.json.JsonNull) }
     fun finishVoiceCommand(id: String, ok: Boolean, note: String): JsonObject =
         buildJsonObject { put("ok", true) }
+    /** Subtitle pill on the main screen (Reflex/Freefall pattern). Main session only. */
+    fun say(text: String): JsonObject = buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    /** Ink annotation label on the main screen. Main session only. */
+    fun annotate(label: String, x: Int, y: Int): JsonObject = buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    /** Privacy Mode for this session: blocks screenshot and element reads. Auto-off on close. */
+    fun privacy(enabled: Boolean): JsonObject = buildJsonObject { put("ok", true); put("privacy_mode", enabled) }
 
 }
 
@@ -74,6 +80,12 @@ class DirectTools(private val port: DirectPort) {
         BATCH -> batch(args)
         COMMAND_WAIT -> DirectResult(port.nextVoiceCommand(
             (args["wait_seconds"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 25).coerceIn(0, 55)))
+        SAY -> DirectResult(port.say(args["text"]?.jsonPrimitive?.contentOrNull ?: ""))
+        ANNOTATE -> DirectResult(port.annotate(
+            args["label"]?.jsonPrimitive?.contentOrNull ?: "",
+            args["x"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 500,
+            args["y"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 500))
+        PRIVACY -> DirectResult(port.privacy(args["enabled"]?.jsonPrimitive?.booleanOrNull ?: true))
         COMMAND_DONE -> DirectResult(port.finishVoiceCommand(
             args["id"]?.jsonPrimitive?.contentOrNull ?: "",
             args["ok"]?.jsonPrimitive?.booleanOrNull ?: true,
@@ -144,6 +156,9 @@ class DirectTools(private val port: DirectPort) {
         const val BATCH = "direct_batch"
         const val COMMAND_WAIT = "direct_command_wait"
         const val COMMAND_DONE = "direct_command_done"
+        const val SAY = "direct_say"
+        const val ANNOTATE = "direct_annotate"
+        const val PRIVACY = "direct_privacy"
         const val MAX_BATCH_STEPS = 30
 
         /** Phase-2 allowlist: core phone control on the background display. */
@@ -236,6 +251,18 @@ class DirectTools(private val port: DirectPort) {
                     put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 0); put("maximum", 55) })
                 }), true,
             ),
+            RemoteTool(SAY,
+                "Show a short subtitle pill on the user's main screen (status or guidance). Main-screen session only; auto-hides. Not a chat channel.",
+                schema(buildJsonObject { put("text", buildJsonObject { put("type", "string") }) }, listOf("text")), false),
+            RemoteTool(ANNOTATE,
+                "Show a short ink label near normalized x/y (0-999) on the main screen to point without tapping. Main-screen session only; auto-hides.",
+                schema(buildJsonObject {
+                    put("label", buildJsonObject { put("type", "string") })
+                    put("x", buildJsonObject { put("type", "integer") }); put("y", buildJsonObject { put("type", "integer") })
+                }, listOf("label")), false),
+            RemoteTool(PRIVACY,
+                "Turn Privacy Mode on/off for this session. While on, phone_screenshot and element reads are blocked (privacy_mode error). Turns off automatically when the session closes.",
+                schema(buildJsonObject { put("enabled", buildJsonObject { put("type", "boolean") }) }), false),
             RemoteTool(
                 COMMAND_DONE,
                 "Report a voice command finished (ok true/false, short note shown to the user).",

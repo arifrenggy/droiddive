@@ -95,6 +95,8 @@ class DirectControlManager(
     }
 
     @Volatile private var session: Session? = null
+    @Volatile private var privacyMode = false
+    private val screenshotTimes = ArrayDeque<Long>()
     private var idleJob: Job? = null
 
     override val enabled: Boolean get() = settings.enabled.value
@@ -103,6 +105,9 @@ class DirectControlManager(
         put("ok", true)
         put("direct_control_enabled", enabled)
         put("session_open", session != null)
+        put("privacy_mode", privacyMode)
+        put("screenshot_quota_per_10min", SCREENSHOT_QUOTA)
+        put("screenshots_used_10min", screenshotTimes.count { System.currentTimeMillis() - it < QUOTA_WINDOW_MS })
         session?.let {
             put("mode", it.mode)
             put("display_id", it.display?.current?.displayId ?: if (it.mode == MODE_MAIN) 0 else -1)
@@ -161,8 +166,38 @@ class DirectControlManager(
         scope.launch { lock.withLock { closeLocked("switch turned off") } }
     }
 
+    override fun say(text: String): JsonObject =
+        session?.main?.say(text) ?: buildJsonObject { put("ok", false); put("error", "main_session_required"); put("message", "Open direct_open mode=main first.") }
+    override fun annotate(label: String, x: Int, y: Int): JsonObject =
+        session?.main?.annotate(label, x, y) ?: buildJsonObject { put("ok", false); put("error", "main_session_required") }
+    override fun privacy(enabled: Boolean): JsonObject {
+        privacyMode = enabled; audit("privacy_mode=$enabled")
+        return buildJsonObject { put("ok", true); put("privacy_mode", privacyMode) }
+    }
+    private fun audit(event: String) {
+        runCatching {
+            val f = java.io.File(app.filesDir, "direct-audit.log")
+            f.appendText("${System.currentTimeMillis()} $event\n")
+            if (f.length() > 256_000) f.writeText(f.readLines().takeLast(500).joinToString("\n") + "\n")
+        }
+    }
+    private fun gateVisual(name: String) {
+        if (privacyMode && name in VISUAL_TOOLS)
+            throw RemoteToolError("privacy_mode: Privacy Mode is on; $name is blocked. Ask the user, then direct_privacy enabled=false.")
+        if (name == "phone_screenshot") {
+            val now = System.currentTimeMillis()
+            while (screenshotTimes.isNotEmpty() && now - screenshotTimes.first() >= QUOTA_WINDOW_MS) screenshotTimes.removeFirst()
+            if (screenshotTimes.size >= SCREENSHOT_QUOTA) {
+                audit("screenshot_quota_exceeded")
+                throw RemoteToolError("screenshot_quota: $SCREENSHOT_QUOTA screenshots per 10 minutes reached. Use phone_observe text instead.")
+            }
+            screenshotTimes.addLast(now); audit("screenshot mode=${session?.mode ?: "none"}")
+        }
+    }
+
     override suspend fun callTool(name: String, args: JsonObject): DirectResult {
         if (!enabled) throw RemoteToolError("Direct Control is off on the phone.")
+        gateVisual(name)
         val s = lock.withLock {
             session ?: run {
                 buildSession().also { session = it; scheduleIdleClose() }
@@ -228,6 +263,7 @@ class DirectControlManager(
     }
 
     private fun closeLocked(reason: String) {
+        privacyMode = false
         val s = session ?: return
         session = null
         idleJob?.cancel()
@@ -359,5 +395,8 @@ class DirectControlManager(
         private const val A11Y_WAIT_MS = 15_000L
         private const val IDLE_TIMEOUT_MS = 5 * 60_000L
         private const val IDLE_CHECK_MS = 30_000L
+        private const val SCREENSHOT_QUOTA = 20
+        private const val QUOTA_WINDOW_MS = 10 * 60_000L
+        private val VISUAL_TOOLS = setOf("phone_screenshot", "phone_observe", "phone_list_elements", "phone_extract", "phone_collect")
     }
 }

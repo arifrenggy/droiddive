@@ -18,6 +18,8 @@ Android 12+ untuk kontrol aplikasi · Open source dan gratis · Tanpa root · Ve
 - **Dua mode layar**: background (layar virtual) dan layar utama dengan safeguard sentuh (`user_took_over`).
 - **Koneksi**: remote/Tailscale, USB, Wi-Fi, token akses, Connect AI.
 - **Phone control**: helper + wireless debugging, Accessibility, self-check kompatibilitas.
+- **Subtitle & tinta**: `direct_say` (pill status di layar utama), `direct_annotate` (label penunjuk), ripple ketuk agen terlihat.
+- **Privacy Mode & kuota**: `direct_privacy` memblokir screenshot/baca elemen selama sesi; screenshot dibatasi 20 per 10 menit dengan audit lokal tanpa isi layar.
 - **Keamanan**: daftar aplikasi terlarang, konfirmasi di ponsel untuk langkah berisiko (`confirmation_required`, agen tidak bisa menyetujui sendiri), `app_in_use_by_user`, indikator kontrol layar utama.
 - **Suara**: tekan-bicara antrean perintah, sesi live OpenAI Realtime dengan VAD dan barge-in, indikator mikrofon jelas (mikrofon hanya aktif saat Anda menekan/sesi berjalan).
 - **Session & memori**: riwayat transkrip sesi suara dan catatan memori lokal yang bisa dilihat/dihapus.

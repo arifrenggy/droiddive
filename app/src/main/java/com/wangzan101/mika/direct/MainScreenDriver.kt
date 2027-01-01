@@ -78,7 +78,7 @@ class MainScreenDriver(private val app: MikaApp) {
                 touchable = false,
             ) {
                 BasicText(
-                    "DroidDive · layar utama dikendalikan Muse · sentuh untuk berhenti",
+                    "DroidDive · layar utama dikendalikan agen · sentuh untuk berhenti",
                     style = TextStyle(color = Color.White, fontSize = 12.sp),
                     modifier = Modifier
                         .background(Color(0xCC111111), RoundedCornerShape(50))
@@ -88,10 +88,32 @@ class MainScreenDriver(private val app: MikaApp) {
         }
     }
 
+    private var pill: OverlayWindow? = null
+    private fun showPill(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            val service = ScreenAccessibility.instance.value ?: return@post
+            pill?.close()
+            val top = service.overlays().area().insetTop + (56 * metrics.density).toInt()
+            val w = service.overlays().open(
+                OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL, y = top), touchable = false,
+            ) {
+                BasicText(text.take(120), style = TextStyle(color = Color.White, fontSize = 13.sp),
+                    modifier = Modifier.background(Color(0xE6111111), RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+            pill = w
+            Handler(Looper.getMainLooper()).postDelayed({ if (pill === w) { w.close(); pill = null } }, 4000)
+        }
+    }
+    fun say(text: String): JsonObject { showPill(text); return ok("subtitle shown") }
+    fun annotate(label: String, x: Int, y: Int): JsonObject {
+        showPill("◉ $label (${x.coerceIn(0,999)},${y.coerceIn(0,999)})"); return ok("annotation shown")
+    }
+
     fun close() {
         Handler(Looper.getMainLooper()).post {
-            indicator?.close()
-            indicator = null
+            indicator?.close(); indicator = null
+            pill?.close(); pill = null
         }
     }
 
@@ -215,6 +237,7 @@ class MainScreenDriver(private val app: MikaApp) {
             ?: throw RemoteToolError("phone_tap in main mode needs a ref from phone_observe, or x/y.")
         val y = element?.centerY ?: args.int("y")
             ?: throw RemoteToolError("phone_tap in main mode needs a ref from phone_observe, or x/y.")
+        showPill("● ketuk $x,$y")
         val sent = gesture(listOf(px(x, width) to px(y, height)), 90)
         return buildJsonObject { put("ok", sent); put("mode", "main"); put("x", x); put("y", y) }
     }
