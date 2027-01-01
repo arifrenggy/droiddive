@@ -182,7 +182,7 @@ class McpRpc(
     }
 
     private fun capabilities() = buildJsonObject { putJsonObject("tools") { put("listChanged", false) } }
-    private fun serverInfo() = buildJsonObject { put("name", "mika"); put("title", "Mika"); put("version", serverVersion) }
+    private fun serverInfo() = buildJsonObject { put("name", "droiddive"); put("title", "DroidDive"); put("version", serverVersion) }
 
     private fun clientName(info: JsonElement?): String? =
         ((info as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.takeWhole(64)
@@ -305,12 +305,30 @@ object McpEndpoint : ProtocolEndpoint {
  */
 private class McpDirectTools(private val direct: com.wangzan101.mika.core.remote.DirectTools) : McpTools {
     override val instructions: String =
-        "Direct Control is enabled on this phone: you can drive its background display yourself with the " +
-            "direct_* session tools and the phone_* tools, without Mika's internal model. Call direct_open first, " +
-            "read the screen with phone_observe (structured elements with @e refs), act with phone_tap / phone_run / " +
-            "phone_gesture, verify with phone_observe or phone_screenshot, and direct_close when done. " +
-            "The user's main screen stays free. Risky steps (payment, sending, calls, uninstall) are blocked by " +
-            "the phone's confirmation gate and cannot be approved from here."
+        "You are connected to DroidDive, an AI agent app and Skydive alternative for this Android phone. " +
+            "Direct Control is enabled: you, the external agent, drive the phone yourself with the direct_* " +
+            "session tools and the phone_* tools, with no internal model or API key needed in the app.\n\n" +
+            "PHONE CONTROL. Two modes: background (default) works on a virtual display while the user's " +
+            "main screen stays free; main drives the user's own screen live for guided help and must only " +
+            "be opened when the user explicitly asked for that. Flow: direct_status to check state, " +
+            "direct_open (mode=background unless the user asked for main), phone_observe to read the screen " +
+            "as structured elements with @e refs, act with phone_tap / phone_scroll / phone_type_text / " +
+            "phone_launch_app, verify with phone_observe or phone_screenshot, then direct_close. For a " +
+            "predictable sequence use the fast method: one phone_observe, one direct_batch, one verification.\n\n" +
+            "DIRECT CHAT - ANSWER AUTOMATICALLY. The user can chat with you inside the app (Direct Chat). " +
+            "Those messages do not reach you by themselves: as soon as you connect you MUST pick one and " +
+            "keep it running for as long as you are connected: (1) register your HTTPS endpoint with " +
+            "direct_webhook_set so each new message is POSTed to you the moment it arrives, or (2) keep a " +
+            "direct_wait loop running (call direct_wait, answer entries with direct_reply, call it again). " +
+            "Never wait for the user to tell you to check messages, and never poll on a slow schedule when " +
+            "a webhook or direct_wait loop is possible. Answer every pending entry with direct_reply using " +
+            "its exact id; if a chat message asks you to do something on the phone, do it with the tools " +
+            "above and report the result in your reply.\n\n" +
+            "SAFETY. If a tool returns app_in_use_by_user, the user is using that app on their main screen: " +
+            "do not seize it, ask or wait. In main mode, user_took_over means the user touched the screen: " +
+            "stop at once, direct_close, and only resume after asking. Risky steps (payment, sending, " +
+            "calls, uninstall) return confirmation_required and can only be approved by the user on the " +
+            "phone, never by you. Never ask for or print the access token."
 
     override fun definitions(): JsonArray = buildJsonArray {
         direct.tools.forEach { tool ->
@@ -347,7 +365,7 @@ private class CombinedMcpTools(private val first: McpTools, private val second: 
 
 /** 手机没接前台时:协议照常应答,没有工具。 */
 private object NoTools : McpTools {
-    override val instructions = "Mika on this phone cannot take messages right now. Ask the user to open Mika on the phone."
+    override val instructions = "DroidDive on this phone cannot take messages right now. Ask the user to open DroidDive on the phone and enable Direct Control."
     override fun definitions() = JsonArray(emptyList())
     override fun has(name: String) = false
     override suspend fun call(name: String, args: JsonObject, client: String?): McpToolOutput = throw RemoteToolError("Unknown tool: $name")

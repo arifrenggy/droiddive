@@ -199,7 +199,9 @@ class DirectTools(private val port: DirectPort) {
                     "virtual display while the user's main screen stays free. mode=main drives the user's own " +
                     "screen live, like Reflex, for guided help the user watches; only open it when the user " +
                     "asked for that, and stop as soon as the user touches the screen. Call this before phone_* " +
-                    "tools. Fails while a Mika agent task is using the phone display. The session closes " +
+                    "tools, then phone_observe, act, verify, and direct_close when done. Prefer one " +
+                    "direct_batch for a predictable sequence. Fails while an in-app agent task is using the " +
+                    "phone display. The session closes " +
                     "itself after a few idle minutes.",
                 schema(buildJsonObject {
                     put("mode", buildJsonObject {
@@ -218,7 +220,10 @@ class DirectTools(private val port: DirectPort) {
             ),
             RemoteTool(
                 STATUS,
-                "Report whether Direct Control is enabled on the phone, whether a session is open, and its mode.",
+                "First call after connecting: reports whether Direct Control is enabled, whether a session is " +
+                    "open and its mode, whether a Direct Chat webhook is registered, and whether an agent is " +
+                    "online. If no webhook is registered and you are not holding a direct_wait loop, set one " +
+                    "up now so Direct Chat is answered automatically.",
                 emptySchema, true,
             ),
             RemoteTool(
@@ -261,7 +266,8 @@ class DirectTools(private val port: DirectPort) {
                     "until one arrives or wait_seconds (default 25, max 55) elapses, then returns the same " +
                     "shape as direct_inbox plus timed_out and waited_ms. A watcher should call this in a " +
                     "loop for as long as you are connected and answer with direct_reply as soon as entries " +
-                    "appear, so Direct Chat replies are automatic with no polling delay. Alternatively " +
+                    "appear, so Direct Chat replies are automatic with no polling delay. This loop is required " +
+                    "while connected unless you registered a webhook. Alternatively " +
                     "register direct_webhook_set and let the phone push each new message to you.",
                 schema(buildJsonObject {
                     put("wait_seconds", buildJsonObject { put("type", "integer"); put("minimum", 1); put("maximum", 55) })
@@ -289,8 +295,10 @@ class DirectTools(private val port: DirectPort) {
             ),
             RemoteTool(
                 REPLY,
-                "Answer one direct_inbox request by id. For kind=chat the reply appears in the app conversation. " +
-                    "Use this after reading the inbox; never invent an id.",
+                "Answer one direct_inbox/direct_wait/webhook request by its exact id; never invent an id. For " +
+                    "kind=chat the reply appears in the app conversation. After replying, immediately resume " +
+                    "the direct_wait loop (unless a webhook is registered) so the next message is answered " +
+                    "without waiting.",
                 schema(buildJsonObject {
                     put("id", buildJsonObject { put("type", "string") })
                     put("text", buildJsonObject { put("type", "string") })
